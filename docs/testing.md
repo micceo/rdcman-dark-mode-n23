@@ -1,5 +1,14 @@
 # Test bench
 
+## 0.2.4-n23
+
+Status: 2026-11-29.
+
+- RDCMan 3.23 sets no `NodeFont` and no `DrawMode` on its server tree, so the plugin's bold `NodeFont` does not conflict with it.
+- Setting `TreeNode.NodeFont` only invalidates the node: the native label keeps the width measured for the tree font, so bold text is clipped at the end. Assigning `Text` again sends `TVM_SETITEM`, which measures the label again.
+- Automated checks added: all nodes of the selected server are bold and other nodes are not; a font set by someone else is left alone; the bold label is at least as much wider as the bold text needs (this check fails without re-assigning `Text`); the label shrinks back when the selection moves; shutdown removes the bold fonts.
+- Confirmed by the user in a real RDCMan 3.23 session, in Dark and Light: the selected server's nodes are bold and green, the text is not clipped, and the previous nodes return to normal when another node is selected.
+
 ## 0.2.3-n23
 
 Status: 2026-11-29.
