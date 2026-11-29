@@ -9,6 +9,7 @@ Fork of kulmi84/rdcman-dark-mode for RDCMan 3.23 (.NET 10). Changes made with th
 - Fixed: System mode treated a missing `AppsUseLightTheme` registry value as dark; it is now light.
 - Fixed: a failing dialog hook (`SetWindowsHookEx`) no longer throws out of `PreLoad`; it is logged and theming continues without it.
 - Fixed: smart groups get the modern folder icon in 3.23. Folder image indexes are read from RDCMan's `ImageConstants` instead of assuming the 3.12 order, which in 3.23 replaced the GroupConnecting image instead.
+- Changed: the smart group folder shows a yellow filter funnel, like RDCMan's own icon, instead of a small blue dot that was hard to see at 16 px.
 - Changed: System mode follows Windows color mode changes through `SystemEvents.UserPreferenceChanged` instead of a 500 ms timer; the event is unsubscribed on shutdown.
 - Changed: Enter starts the confirmation batch only when it reaches the OK button, not when another button has focus.
 - Changed: menu texts and the uninstall message are English by default and German for a German UI culture.

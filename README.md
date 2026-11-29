@@ -34,7 +34,7 @@ The plugin DLL is unsigned. The build script prints the SHA-256 hash of the DLL 
 - RDCMan's own dialogs and settings, tabs, input fields, buttons, group boxes and list headers.
 - New controls and windows are themed as they appear, and focus-driven color changes are compensated.
 - Dark scrollbars in multiline text fields and gray tab and text field borders.
-- Light outline folder icons in KeeTheme style for groups and smart groups; server and connection state images are kept.
+- Light outline folder icons in KeeTheme style for groups and smart groups (smart groups with a yellow filter funnel); server and connection state images are kept.
 - Original colors, folder icons and drawing styles are restored when switching to Light.
 - RDP/AxHost controls and their child controls are excluded.
 

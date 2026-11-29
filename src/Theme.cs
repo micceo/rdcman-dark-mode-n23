@@ -16,6 +16,7 @@ namespace RdcManTheme {
   public static readonly Color Selection = Color.FromArgb(62,62,66);
   static readonly Color Border = Color.FromArgb(80,80,84);
   static readonly Color Link = Color.FromArgb(117,190,255);
+  static readonly Color SmartFilter = Color.FromArgb(245,200,30);
   public static bool DarkEnabled { get; private set; }
   static bool Switching;
   static readonly List<WeakReference<Control>> Tracked=new List<WeakReference<Control>>();
@@ -211,7 +212,13 @@ namespace RdcManTheme {
      g.DrawLines(pen,new[]{new PointF(3,16),new PointF(3,5),new PointF(8,5),new PointF(10,7),new PointF(17,7)});
      g.DrawPolygon(pen,new[]{new PointF(3,16),new PointF(6,9),new PointF(18,9),new PointF(15,16)});
     }
-    if(smart)using(var brush=new SolidBrush(Link))g.FillEllipse(brush,13,13,5,5);
+    // Smart groups: a yellow filter funnel like RDCMan's own smartgroup.ico,
+    // cut out from the folder lines with a background-colored outline.
+    if(smart) {
+     var funnel=new[]{new PointF(10.2f,9.6f),new PointF(19.4f,9.6f),new PointF(15.7f,13.9f),new PointF(15.7f,18.8f),new PointF(13.9f,17.8f),new PointF(13.9f,13.9f)};
+     using(var cut=new Pen(Background,2.4f){LineJoin=System.Drawing.Drawing2D.LineJoin.Round})g.DrawPolygon(cut,funnel);
+     using(var brush=new SolidBrush(SmartFilter))g.FillPolygon(brush,funnel);
+    }
    }
    return image;
   }
