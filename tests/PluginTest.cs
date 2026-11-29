@@ -28,6 +28,9 @@ namespace RdcMan {
 }
 public static class PluginTest {
  static void Assert(bool value,string msg){if(!value)throw new Exception(msg);}
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr window,out uint key,out byte alpha,out uint flags);
+ // Alpha actually applied by Windows (255 when the window is not layered).
+ static int LayeredAlpha(Form f){uint key,flags;byte alpha;return GetLayeredWindowAttributes(f.Handle,out key,out alpha,out flags) && (flags&2)!=0 ? alpha : 255;}
  static string root;
  static void Image(Form f,string name){using(var image=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(image,new Rectangle(0,0,f.Width,f.Height));image.Save(Path.Combine(root,name));}}
  [STAThread]public static void Main(){
@@ -124,7 +127,8 @@ public static class PluginTest {
     using(var validating=new Form{ShowInTaskbar=false,Location=new Point(-20000,-20000),StartPosition=FormStartPosition.Manual}){
      var edit=new TextBox{Text="Keep validation input"};validating.Controls.Add(edit);validating.Show();Application.DoEvents();
      var batch=typeof(ThemePlugin).GetMethod("BatchConfirmation",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
-     batch.Invoke(plugin,new object[]{validating});Assert(validating.Opacity==0,"Validation redraws are hidden from the compositor");edit.Text="Corrected input";Application.DoEvents();
+     batch.Invoke(plugin,new object[]{validating});Assert(validating.Opacity>0 && validating.Opacity<0.01,"Validation redraws are visually hidden");
+     Assert(LayeredAlpha(validating)>=1,"Confirming dialog keeps a non-zero alpha so WindowFromPoint still hits its buttons");edit.Text="Corrected input";Application.DoEvents();
      Assert(validating.Visible && validating.Opacity==1 && edit.Enabled && edit.Text=="Corrected input","Validation keeps dialog visible and editable after drawing batch");
      batch.Invoke(plugin,new object[]{validating});validating.Close();Application.DoEvents();Assert(!validating.Visible,"Closing dialog during confirmation batch does not reopen it");
     }
@@ -133,6 +137,7 @@ public static class PluginTest {
      var batches=(System.Collections.Generic.HashSet<Form>)typeof(ThemePlugin).GetField("confirmingDialogs",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(plugin);
      var click=Message.Create(confirmation.Confirm.Handle,0x202,IntPtr.Zero,IntPtr.Zero);
      Assert(!plugin.PreFilterMessage(ref click) && batches.Contains(confirmation),"Mouse release starts confirmation batch without BN_CLICKED and remains deliverable");
+     Assert(LayeredAlpha(confirmation)>=1,"Mouse release keeps the dialog hit-testable so Button.OnMouseUp raises Click");
      Application.DoEvents();Assert(!batches.Contains(confirmation),"Mouse confirmation batch is released");
      var enter=Message.Create(confirmation.Confirm.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
      Assert(!plugin.PreFilterMessage(ref enter) && batches.Contains(confirmation),"Enter starts confirmation batch without suppressing input");

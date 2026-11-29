@@ -21,6 +21,8 @@ namespace RdcManTheme {
   HookProc dialogCallback;
   bool preparingDialog;
   readonly HashSet<Form> confirmingDialogs=new HashSet<Form>();
+  // WinForms truncates Opacity*255 to a byte; 0.005 yields alpha 1 (invisible but hit-testable).
+  internal const double ConfirmationOpacity=0.005;
   [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window,int message,IntPtr wParam,IntPtr lParam);
   readonly ConditionalWeakTable<Form,OpeningDialog> openingDialogs=new ConditionalWeakTable<Form,OpeningDialog>();
   sealed class OpeningDialog {public double Opacity;public bool Revealed;}
@@ -104,9 +106,12 @@ namespace RdcManTheme {
    Action<Control> collect=null;collect=c=>{if(!(c is Form) && c.IsHandleCreated && c.Visible)windows.Add(c);foreach(Control child in c.Controls)collect(child);};collect(dialog);
    confirmingDialogs.Add(dialog);
    // Validation can switch/resize native tabs and paint synchronously even
-   // with child redraw disabled. Keep the closing dialog off the compositor
+   // with child redraw disabled. Keep the closing dialog visually hidden
    // until validation has returned; restore it if validation keeps it open.
-   dialog.Opacity=0;
+   // Opacity must stay above zero: a layered window with alpha 0 is skipped
+   // by WindowFromPoint, and Button.OnMouseUp only raises Click when the
+   // pointer still hits the button, so OK would never fire on mouse release.
+   dialog.Opacity=ConfirmationOpacity;
    foreach(var c in windows){Theme.SuspendPainting(c,true);SendMessage(c.Handle,0xB,IntPtr.Zero,IntPtr.Zero);}
    var dispatcher=context==null?null:context.MainForm as Control;
    try {
