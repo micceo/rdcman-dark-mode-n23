@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.2-n23 — 2026-11-29
+
+Fork of kulmi84/rdcman-dark-mode for RDCMan 3.23 (.NET 10). Changes made with the help of Claude.
+
+- Fixed: in dark mode, clicking OK in Options and Default connection settings flashed the dialog without closing it. The dialog is now kept at alpha 1/255 instead of 0 while it is being confirmed, so the mouse release still hits the OK button.
+- Fixed: OK and Cancel were hidden in the smart group dialog in dark mode at display scaling above 100 %. Switching the TabControl to owner draw no longer makes RDCMan's later auto-scaling grow the TabControl over the buttons.
+- Fixed: System mode treated a missing `AppsUseLightTheme` registry value as dark; it is now light.
+- Fixed: a failing dialog hook (`SetWindowsHookEx`) no longer throws out of `PreLoad`; it is logged and theming continues without it.
+- Fixed: smart groups get the modern folder icon in 3.23. Folder image indexes are read from RDCMan's `ImageConstants` instead of assuming the 3.12 order, which in 3.23 replaced the GroupConnecting image instead.
+- Changed: System mode follows Windows color mode changes through `SystemEvents.UserPreferenceChanged` instead of a 500 ms timer; the event is unsubscribed on shutdown.
+- Changed: Enter starts the confirmation batch only when it reaches the OK button, not when another button has focus.
+- Changed: menu texts and the uninstall message are English by default and German for a German UI culture.
+- Internal: disposed controls are pruned from the tracking list; the `_acceptButton` lookup is cached per dialog type.
+- Tests: the test host runs in RDCMan's per-monitor DPI mode and covers the fixes above.
+- Docs: README, CHANGELOG and testing notes translated to English.
+- Not re-tested against RDCMan 3.12 or 3.21.
+
 ## 0.2.1 — 2026-10-07
 
 - Fixed white flashing when saving new entries in RDCMan 3.12; confirmed by the user.
