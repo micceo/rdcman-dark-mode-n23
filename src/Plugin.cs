@@ -158,7 +158,9 @@ namespace RdcManTheme {
    ObserveForms();
   }
   static bool WindowsDark() {
-   try { var value=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1);return Convert.ToInt32(value)==0; }
+   // GetValue returns null when the key is missing; Convert.ToInt32(null) is 0,
+   // which used to mean "dark". Only an explicit DWORD 0 selects dark apps.
+   try { var value=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",null);return value is int i && i==0; }
    catch(System.Security.SecurityException){return false;}catch(UnauthorizedAccessException){return false;}catch(System.IO.IOException){return false;}
   }
   void Tick(object sender,EventArgs e) {
