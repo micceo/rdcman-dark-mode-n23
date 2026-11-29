@@ -3,6 +3,7 @@
 ## 0.2.3-n23 — 2026-11-29
 
 - Changed: every node of the selected server shows RDCMan's "selected" image (green when connected), not only the selected node. Before, the same server in a smart group or in Connected stayed blue. The images are updated when the selection or a connection state changes, and restored on shutdown; sorting by status is unaffected.
+- Fixed: an exception in the plugin's message filter is logged instead of escaping into RDCMan's message loop.
 
 ## 0.2.2-n23 — 2026-11-29
 

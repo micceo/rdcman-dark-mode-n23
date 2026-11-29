@@ -278,6 +278,13 @@ namespace RdcManTheme {
    foreach(var form in forms)Theme.Observe(form);
   }
   public bool PreFilterMessage(ref Message message) {
+   // An exception here would escape into RDCMan's message loop. Log it and
+   // always let the message through.
+   try{ObserveMessage(message);}
+   catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme message filter: "+ex);}
+   return false;
+  }
+  void ObserveMessage(Message message) {
    // WinForms Button.OnMouseUp can call OnClick without a native BN_CLICKED.
    // Start the paint batch before dispatching mouse/keyboard confirmation.
    if(!stopped && Theme.DarkEnabled && (message.Msg==0x202 || message.Msg==0x100 || message.Msg==0x101)) {
@@ -296,7 +303,6 @@ namespace RdcManTheme {
     }
    }
    if(!stopped && message.Msg==0xF){var c=Control.FromHandle(message.HWnd);if(c!=null && !(c is AxHost)){var form=c.FindForm();if(form!=null)Theme.Observe(form);}}
-   return false;
   }
   void DisableForRemoval(object sender,EventArgs e) {
    SetMode(ThemeMode.Light);forget=true;

@@ -188,6 +188,13 @@ public static class PluginTest {
      Assert(IsWindowVisible(confirmation.Confirm.Handle),"Accept button keeps WS_VISIBLE (no WM_SETREDRAW FALSE) so WindowFromPoint still finds it");
      Assert(!IsWindowVisible(other.Handle),"Other controls are still frozen during the confirmation batch");
      Application.DoEvents();Assert(!batches.Contains(confirmation),"Mouse confirmation batch is released");
+     using(var hidden=new HostForm()){
+      // A main form without a handle makes BeginInvoke throw inside BatchConfirmation.
+      var probe=new ThemePlugin();typeof(ThemePlugin).GetField("context",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(probe,new Context{MainForm=hidden});
+      var probeClick=Message.Create(confirmation.Confirm.Handle,0x202,IntPtr.Zero,IntPtr.Zero);bool passed;
+      try{passed=!probe.PreFilterMessage(ref probeClick);}catch(Exception){passed=false;}
+      Assert(passed && confirmation.Opacity==1 && IsWindowVisible(other.Handle),"Message filter exception is contained; dialog opacity and redraw restored");
+     }
      var enterOther=Message.Create(other.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
      Assert(!plugin.PreFilterMessage(ref enterOther) && !batches.Contains(confirmation),"Enter on another focused button does not start a confirmation batch");
      var enterField=Message.Create(field.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
