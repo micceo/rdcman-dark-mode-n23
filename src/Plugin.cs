@@ -68,12 +68,20 @@ namespace RdcManTheme {
    ObserveForms();SetMode(mode);
   }
   void BeginObserving() {
-   if(observing || stopped)return;observing=true;
-   dialogCallback=BeforeDialogActivation;
-   dialogHook=SetWindowsHookEx(4,dialogCallback,IntPtr.Zero,GetCurrentThreadId());
-   if(dialogHook==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+   if(stopped)return;
+   // The CALLWNDPROC hook only makes dialogs dark earlier. If it cannot be
+   // installed, log it and keep theming through the message filter and Idle;
+   // a later call (PostLoad after PreLoad) tries the hook again.
+   if(dialogHook==IntPtr.Zero) {
+    dialogCallback=BeforeDialogActivation;
+    var hook=SetWindowsHookEx(4,dialogCallback,IntPtr.Zero,GetCurrentThreadId());
+    if(hook==IntPtr.Zero)System.Diagnostics.Trace.WriteLine("RDCMan theme: SetWindowsHookEx(WH_CALLWNDPROC) failed with error "+Marshal.GetLastWin32Error()+"; continuing without the dialog hook.");
+    else dialogHook=hook;
+   }
+   if(observing)return;
    Application.AddMessageFilter(this);Application.Idle+=Idle;
    timer=new Timer{Interval=500};timer.Tick+=Tick;timer.Start();
+   observing=true;
   }
   IntPtr BeforeDialogActivation(int code,IntPtr window,IntPtr data) {
    // CALLWNDPROC sees synchronous messages before visibility, earlier than
