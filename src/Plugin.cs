@@ -10,6 +10,18 @@ using RdcMan;
 using RDCMan.Nodes;
 namespace RdcManTheme {
  public enum ThemeMode { Light,Dark,System }
+ // User-visible texts: English by default, German for a German UI culture.
+ sealed class UiText {
+  public string Menu,Light,Dark,System,Disable,RemoveTitle,RemoveMessage;
+  internal static UiText For(System.Globalization.CultureInfo culture) {
+   if(culture!=null && culture.TwoLetterISOLanguageName=="de") return new UiText{
+    Menu="Darstellung",Light="Hell",Dark="Dunkel",System="Windows-Einstellung",Disable="Für Deinstallation deaktivieren",
+    RemoveTitle="Theme entfernen",RemoveMessage="RDCMan jetzt schließen, danach Plugin.RDCManTheme.dll aus dem Programmordner entfernen. Die Plugin-Einstellung wird beim regulären Beenden nicht mehr gespeichert."};
+   return new UiText{
+    Menu="Appearance",Light="Light",Dark="Dark",System="Use Windows setting",Disable="Disable for uninstall",
+    RemoveTitle="Remove theme",RemoveMessage="Close RDCMan now, then remove Plugin.RDCManTheme.dll from the program folder. The plugin setting will no longer be saved when RDCMan exits normally."};
+  }
+ }
  [Export(typeof(IPlugin))]
  public sealed class ThemePlugin : IPlugin,IMessageFilter {
   IPluginContext context;
@@ -57,11 +69,12 @@ namespace RdcManTheme {
   }
   public void PostLoad(IPluginContext pluginContext) {
    if(started)return;started=true;context=pluginContext;
-   menu=new ToolStripMenuItem("Darstellung");
-   light=new ToolStripMenuItem("Hell",null,(s,e)=>SetMode(ThemeMode.Light));
-   dark=new ToolStripMenuItem("Dunkel",null,(s,e)=>SetMode(ThemeMode.Dark));
-   system=new ToolStripMenuItem("Windows-Einstellung",null,(s,e)=>SetMode(ThemeMode.System));
-   menu.DropDownItems.AddRange(new ToolStripItem[]{light,dark,system,new ToolStripSeparator(),new ToolStripMenuItem("Für Deinstallation deaktivieren",null,DisableForRemoval)});
+   var text=UiText.For(System.Globalization.CultureInfo.CurrentUICulture);
+   menu=new ToolStripMenuItem(text.Menu);
+   light=new ToolStripMenuItem(text.Light,null,(s,e)=>SetMode(ThemeMode.Light));
+   dark=new ToolStripMenuItem(text.Dark,null,(s,e)=>SetMode(ThemeMode.Dark));
+   system=new ToolStripMenuItem(text.System,null,(s,e)=>SetMode(ThemeMode.System));
+   menu.DropDownItems.AddRange(new ToolStripItem[]{light,dark,system,new ToolStripSeparator(),new ToolStripMenuItem(text.Disable,null,DisableForRemoval)});
    context.MainForm.MainMenuStrip.Items.Add(menu);
    BeginObserving();
    ObserveForms();SetMode(mode);
@@ -221,7 +234,8 @@ namespace RdcManTheme {
   }
   void DisableForRemoval(object sender,EventArgs e) {
    SetMode(ThemeMode.Light);forget=true;
-   MessageBox.Show((context.MainForm as Control),"RDCMan jetzt schließen, danach Plugin.RDCManTheme.dll aus dem Programmordner entfernen. Die Plugin-Einstellung wird beim regulären Beenden nicht mehr gespeichert.","Theme entfernen",MessageBoxButtons.OK,MessageBoxIcon.Information);
+   var text=UiText.For(System.Globalization.CultureInfo.CurrentUICulture);
+   MessageBox.Show((context.MainForm as Control),text.RemoveMessage,text.RemoveTitle,MessageBoxButtons.OK,MessageBoxIcon.Information);
   }
   public XmlNode SaveSettings() {
    if(forget)return null;

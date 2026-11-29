@@ -60,6 +60,12 @@ public static class PluginTest {
    // Same DPI mode as RDCMan 3.23 (ApplicationConfiguration.Initialize), so
    // DPI-dependent regressions show up on machines with scaling above 100 %.
    Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+   // Menu texts follow CurrentUICulture; pin English so results do not depend on the machine.
+   System.Threading.Thread.CurrentThread.CurrentUICulture=new System.Globalization.CultureInfo("en-US");
+   var uiText=typeof(ThemePlugin).Assembly.GetType("RdcManTheme.UiText",true).GetMethod("For",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+   Func<string,string> menuFor=name=>(string)uiText.ReturnType.GetField("Menu").GetValue(uiText.Invoke(null,new object[]{new System.Globalization.CultureInfo(name)}));
+   Assert(menuFor("de-DE")=="Darstellung" && menuFor("de-AT")=="Darstellung","German UI culture gets German texts");
+   Assert(menuFor("en-US")=="Appearance" && menuFor("sv-SE")=="Appearance","Other UI cultures get English texts");
    using(var first=new Form()){
     var back=first.BackColor;
     var saved=new XmlDocument();saved.LoadXml("<settings><plugin path='Plugin.RDCManTheme'><theme mode='Dark'/></plugin></settings>");
@@ -102,7 +108,7 @@ public static class PluginTest {
     plugin.PreLoad(context,null);plugin.SetMode(ThemeMode.Dark);
     plugin.PostLoad(context);plugin.PostLoad(context);form.Show();Application.DoEvents();
     var tabBounds=tabs.Bounds;
-    Assert(Theme.DarkEnabled,"Default dark");Assert(form.BackColor==Theme.Background,"Dark form");Assert(text.BackColor==Theme.Panel,"Dark text");Assert(form.MainMenuStrip.Items.Cast<ToolStripItem>().Count(i=>i.Text=="Darstellung")==1,"Menu installed once");
+    Assert(Theme.DarkEnabled,"Default dark");Assert(form.BackColor==Theme.Background,"Dark form");Assert(text.BackColor==Theme.Panel,"Dark text");Assert(form.MainMenuStrip.Items.Cast<ToolStripItem>().Count(i=>i.Text=="Appearance")==1,"Menu installed once");
     tree.SimulateLegacyPalette();Assert(tree.BackColor==Theme.Background,"Original focus palette overridden through events");Assert(tree.ForeColor==(tree.Focused?Theme.Text:Theme.Muted),"Tree focus palette");
     var late=new TextBox{Text="Nachträglich hinzugefügt",Location=new Point(18,155),Width=320};group.Controls.Add(late);Assert(late.BackColor==Theme.Panel,"Late control dark");
     text.BackColor=Color.White;text.ForeColor=Color.Black;page.BackColor=SystemColors.Control;
@@ -204,7 +210,7 @@ public static class PluginTest {
     }
     int subscribed=PreferenceSubscriptions(plugin);Assert(subscribed==1 || subscribed<0,"Exactly one UserPreferenceChanged subscription after PreLoad+PostLoad ("+subscribed+")");
     plugin.Shutdown();Assert(PreferenceSubscriptions(plugin)<=0,"Shutdown unsubscribes from UserPreferenceChanged");
-    Assert(form.BackColor==originalBack,"Shutdown restores original colors");Assert(!form.MainMenuStrip.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Darstellung"),"Shutdown removes own menu");
+    Assert(form.BackColor==originalBack,"Shutdown restores original colors");Assert(!form.MainMenuStrip.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Appearance"),"Shutdown removes own menu");
     File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"PASS: MEF DirectoryCatalog Plugin.*.dll discovery and IPlugin export; plugin lifecycle; dark/light/system selection; original palette reset compensation; late controls and dialogs; dynamic submenus; AxHost exclusion; original colors, inherited values, renderer, FlatStyle, DrawMode and OwnerDraw restored; repeated toggles; setting XML roundtrip; shutdown. Synthetic host only; RDCMan Main and connection code were not executed.");
    }
   }catch(Exception ex){File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"FAIL: "+ex);Environment.ExitCode=1;}
