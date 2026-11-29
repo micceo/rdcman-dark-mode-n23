@@ -21,12 +21,18 @@ A separate dark mode plugin for Microsoft Sysinternals **Remote Desktop Connecti
 ## Installation
 
 1. Use an original RDCMan **3.23**. [Official Microsoft download](https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman).
-2. Build `Plugin.RDCManTheme.dll` from source (see below) and place it directly next to `RDCMan.exe`.
-3. Close RDCMan before copying the DLL, then start RDCMan and choose a mode in the **Appearance** menu.
+2. Download [`dist/Plugin.RDCManTheme.dll`](dist/Plugin.RDCManTheme.dll) (built against RDCMan 3.23), or build it from source (see below).
+3. Close RDCMan, place the DLL directly next to `RDCMan.exe`, then start RDCMan and choose a mode in the **Appearance** menu.
 
 Dark is selected on first start. The choice is stored in RDCMan's existing global plugin settings. To use it on other computers, copy the EXE and the plugin DLL together. No extra theme DLL or runtime installer is needed.
 
-The plugin DLL is unsigned. The build script prints the SHA-256 hash of the DLL it produces.
+The plugin DLL is unsigned. SHA-256 of the 0.2.2-n23 DLL in `dist/`:
+
+```text
+EB0855C3BA413905A1CDAE0A20C16C6300E5022DAD3CEE0B18F1EE61AB404600
+```
+
+Builds are not byte-identical, so a DLL you build yourself has a different hash; the build script prints it.
 
 ## Features
 
@@ -87,3 +93,4 @@ In the Appearance menu choose **Disable for uninstall**, close RDCMan normally a
 ## License
 
 This standalone plugin is licensed under the [MIT License](LICENSE). Microsoft RDCMan and Microsoft's libraries are not covered by this license and are not distributed here. This project is independent of Microsoft.
+
