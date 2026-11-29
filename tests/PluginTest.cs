@@ -37,6 +37,9 @@ public static class PluginTest {
   root=AppContext.BaseDirectory;
   try{
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+   // Same DPI mode as RDCMan 3.23 (ApplicationConfiguration.Initialize), so
+   // DPI-dependent regressions show up on machines with scaling above 100 %.
+   Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
    using(var first=new Form()){
     var back=first.BackColor;
     var saved=new XmlDocument();saved.LoadXml("<settings><plugin path='Plugin.RDCManTheme'><theme mode='Dark'/></plugin></settings>");
@@ -78,6 +81,7 @@ public static class PluginTest {
     plugin.PreLoad(context,startupLight.DocumentElement);Assert(!Theme.DarkEnabled&&form.BackColor==originalBack,"Saved light respected at PreLoad");
     plugin.PreLoad(context,null);plugin.SetMode(ThemeMode.Dark);
     plugin.PostLoad(context);plugin.PostLoad(context);form.Show();Application.DoEvents();
+    var tabBounds=tabs.Bounds;
     Assert(Theme.DarkEnabled,"Default dark");Assert(form.BackColor==Theme.Background,"Dark form");Assert(text.BackColor==Theme.Panel,"Dark text");Assert(form.MainMenuStrip.Items.Cast<ToolStripItem>().Count(i=>i.Text=="Darstellung")==1,"Menu installed once");
     tree.SimulateLegacyPalette();Assert(tree.BackColor==Theme.Background,"Original focus palette overridden through events");Assert(tree.ForeColor==(tree.Focused?Theme.Text:Theme.Muted),"Tree focus palette");
     var late=new TextBox{Text="Nachträglich hinzugefügt",Location=new Point(18,155),Width=320};group.Controls.Add(late);Assert(late.BackColor==Theme.Panel,"Late control dark");
@@ -92,9 +96,11 @@ public static class PluginTest {
     plugin.SetMode(ThemeMode.Light);Application.DoEvents();
     Assert(!Theme.DarkEnabled,"Light flag");Assert(form.BackColor==originalBack&&form.ForeColor==originalFore,"Form restoration");Assert(tree.BackColor==Color.White&&tree.ForeColor==Color.Black,"Tree restoration");Assert(button.FlatStyle==buttonFlat&&button.UseVisualStyleBackColor==visual,"Button style restoration");Assert(combo.DrawMode==comboMode,"Combo mode restoration");Assert(tabs.DrawMode==tabMode,"Tab mode restoration");Assert(list.OwnerDraw==listOwner,"List ownerdraw restoration");Assert(group.FlatStyle==groupFlat,"Group style restoration");Assert(ReferenceEquals(form.MainMenuStrip.Renderer,renderer),"Menu renderer restoration");Assert(text.ForeColor.ToArgb()==originalFore.ToArgb(),"Inherited foreground restored");Assert(late.ForeColor.ToArgb()==originalFore.ToArgb(),"Late inherited foreground restored");
     Image(form,"plugin-light.png");
+    Assert(tabs.Bounds==tabBounds,"TabControl keeps its bounds when DrawMode is restored (no DPI rescale on handle recreation)");
     Assert(ReferenceEquals(tree.ImageList,originalImages),"Original folder image list restored in Light");
     Assert(comment.ScrollBars==ScrollBars.Vertical && comment.BackColor==SystemColors.Window,"Multiline scrollbar and light palette restored");
     for(int i=0;i<5;i++){plugin.SetMode(ThemeMode.Dark);plugin.SetMode(ThemeMode.Light);}Assert(form.BackColor==originalBack&&combo.DrawMode==comboMode,"Repeated toggle restoration");
+    plugin.SetMode(ThemeMode.Dark);Application.DoEvents();Assert(tabs.Bounds==tabBounds,"TabControl keeps its bounds when switched to dark after its handle exists");plugin.SetMode(ThemeMode.Light);
     var reader=typeof(ThemePlugin).GetField("WindowsThemeReader",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);var actualReader=reader.GetValue(null);
     reader.SetValue(null,new Func<bool>(()=>false));plugin.SetMode(ThemeMode.System);Assert(!Theme.DarkEnabled,"System light selection");
     reader.SetValue(null,new Func<bool>(()=>true));typeof(ThemePlugin).GetMethod("Tick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(plugin,new object[]{null,EventArgs.Empty});Assert(Theme.DarkEnabled,"Live system dark change");
@@ -142,6 +148,16 @@ public static class PluginTest {
      var enter=Message.Create(confirmation.Confirm.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
      Assert(!plugin.PreFilterMessage(ref enter) && batches.Contains(confirmation),"Enter starts confirmation batch without suppressing input");
      confirmation.Close();Application.DoEvents();Assert(!confirmation.Visible && !batches.Contains(confirmation),"Keyboard confirmation cleanup does not reopen dialog");
+    }
+    using(var scaled=new Form{AutoScaleMode=AutoScaleMode.Dpi,AutoScaleDimensions=new SizeF(96,96),ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)}){
+     // RDCMan 3.23's smart group page re-runs auto-scaling on its dialog after
+     // it is shown (SuspendLayout, AutoScaleDimensions=96, ResumeLayout).
+     var scaledTabs=new TabControl{Location=new Point(8,8),Size=new Size(300,200)};scaledTabs.TabPages.Add("Page");scaled.Controls.Add(scaledTabs);
+     plugin.SetMode(ThemeMode.Light);scaled.Show();Application.DoEvents();var shownSize=scaledTabs.Size;
+     plugin.SetMode(ThemeMode.Dark);Application.DoEvents();
+     scaled.SuspendLayout();scaled.AutoScaleDimensions=new SizeF(96,96);scaled.ResumeLayout();
+     Assert(scaledTabs.DrawMode==TabDrawMode.OwnerDrawFixed && scaledTabs.Size==shownSize,"Dark TabControl is not scaled twice when the dialog re-runs auto-scaling (size "+shownSize+" -> "+scaledTabs.Size+", dpi "+scaled.DeviceDpi+")");
+     scaled.Close();
     }
     plugin.Shutdown();Assert(form.BackColor==originalBack,"Shutdown restores original colors");Assert(!form.MainMenuStrip.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Darstellung"),"Shutdown removes own menu");
     File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"PASS: MEF DirectoryCatalog Plugin.*.dll discovery and IPlugin export; plugin lifecycle; dark/light/system selection; original palette reset compensation; late controls and dialogs; dynamic submenus; AxHost exclusion; original colors, inherited values, renderer, FlatStyle, DrawMode and OwnerDraw restored; repeated toggles; setting XML roundtrip; shutdown. Synthetic host only; RDCMan Main and connection code were not executed.");

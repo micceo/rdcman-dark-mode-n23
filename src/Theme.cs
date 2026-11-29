@@ -68,7 +68,7 @@ namespace RdcManTheme {
    var radio=c as RadioButton;if(radio!=null){radio.FlatStyle=marker.Flat;radio.UseVisualStyleBackColor=marker.Visual;}
    var group=c as GroupBox;if(group!=null)group.FlatStyle=marker.Flat;
    var page=c as TabPage;if(page!=null)page.UseVisualStyleBackColor=marker.Visual;
-   var tabs=c as TabControl;if(tabs!=null)tabs.DrawMode=marker.Tabs;
+   var tabs=c as TabControl;if(tabs!=null)SetTabDrawMode(tabs,marker.Tabs);
    var combo=c as ComboBox;if(combo!=null&&marker.OwnCombo)combo.DrawMode=marker.Combo;
    var list=c as ListView;if(list!=null&&marker.OwnList)list.OwnerDraw=marker.OwnerDraw;
    var link=c as LinkLabel;if(link!=null){link.LinkColor=marker.LinkColor;link.ActiveLinkColor=marker.ActiveLink;link.VisitedLinkColor=marker.VisitedLink;link.DisabledLinkColor=marker.DisabledLink;}
@@ -129,7 +129,7 @@ namespace RdcManTheme {
    try {
    if(!DarkEnabled){Restore(c,marker);return;}marker.Applied=true;
    var group=c as GroupBox;if(group!=null)group.FlatStyle=FlatStyle.Flat;
-   var tabs=c as TabControl;if(tabs!=null)tabs.DrawMode=TabDrawMode.OwnerDrawFixed;
+   var tabs=c as TabControl;if(tabs!=null)SetTabDrawMode(tabs,TabDrawMode.OwnerDrawFixed);
    var combo=c as ComboBox;if(combo!=null&&marker.OwnCombo)combo.DrawMode=DrawMode.OwnerDrawFixed;
    var lv=c as ListView;if(lv!=null&&marker.OwnList)lv.OwnerDraw=true;
    bool baseSurface=c is Form || c is TreeView || c.GetType().FullName=="RdcMan.ClientPanel";
@@ -148,6 +148,20 @@ namespace RdcManTheme {
    var link=c as LinkLabel;
    if(link!=null) { link.LinkColor=Link; link.ActiveLinkColor=Text; link.VisitedLinkColor=Link; link.DisabledLinkColor=Muted; }
    } finally {marker.Applying=false;}
+  }
+  // Changing TabControl.DrawMode recreates the native handle, and TabControl
+  // then re-applies its size through SetBounds, which marks the size as
+  // "still requires scaling" (Control.RequiredScaling). RDCMan's smart group
+  // page later sets AutoScaleDimensions and resumes layout on the dialog, so
+  // at display scaling above 100 % the TabControl is scaled a second time and
+  // grows over the OK/Cancel buttons. Restore the previous scaling state.
+  static readonly System.Reflection.PropertyInfo RequiredScaling=typeof(Control).GetProperty("RequiredScaling",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+  static void SetTabDrawMode(TabControl tabs,TabDrawMode mode) {
+   if(tabs.DrawMode==mode)return;
+   object scaling=null;
+   try{if(RequiredScaling!=null)scaling=RequiredScaling.GetValue(tabs);}catch(Exception){scaling=null;}
+   tabs.DrawMode=mode;
+   try{if(scaling!=null)RequiredScaling.SetValue(tabs,scaling);}catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme: could not restore TabControl scaling state: "+ex.Message);}
   }
   static void FolderIcons(TreeView tree,Marker marker) {
    // RDCMan 3.12: 0..4 are connection states, 5 group, 6 smartgroup,
