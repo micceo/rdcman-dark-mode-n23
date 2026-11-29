@@ -2,27 +2,26 @@
 
 ## 0.2.1 — 2026-10-07
 
-- Weißes Aufblitzen beim Speichern neuer Einträge in RDCMan 3.12 behoben; vom Anwender bestätigt.
-- Bestätigungsdialog während synchroner nativer Zeichenaktualisierungen transparent halten; bei ungültiger Eingabe ursprüngliche Sichtbarkeit wiederherstellen.
-- Bestätigung über Maus, Enter und Leertaste vor der WinForms-Verarbeitung erfassen.
-- Registerkartenflächen und Rahmen direkt dunkel zeichnen.
-- Automatisierte Prüfungen für Validierung, Eingabeverarbeitung und Schließen erweitert. RDP-Verbindungslogik und RDG-Format unverändert.
-- 3.21 für diese Version nicht erneut geprüft; helle RDP-Verbindungsflächen nicht behoben.
+- Fixed white flashing when saving new entries in RDCMan 3.12; confirmed by the user.
+- Keep the confirmation dialog transparent during synchronous native paint updates; restore the original visibility if the input is invalid.
+- Capture confirmation by mouse, Enter and Space before WinForms processes it.
+- Draw tab surfaces and borders directly in dark colors.
+- Extended automated checks for validation, input handling and closing. RDP connection logic and the RDG format are unchanged.
+- 3.21 not re-tested for this version; light RDP connection surfaces not fixed.
 
 
 ## 0.2.0 — 2026-10-07
 
-- Dialog-Flackern durch Einblenden erst nach Aufbau und synchronem Neuzeichnen behoben; in 3.12 bestätigt.
-- Dunkle Scrollbalken, graue Registerkarten-/Textfeldrahmen und KeeTheme-Ordnersymbole.
-- Server-/Verbindungsstatus-Symbole bleiben erhalten; Originaldarstellung wird bei Hell und Shutdown wiederhergestellt.
-- Frühe Theme-Auswahl in PreLoad; Tests mit RDCMans eigener Dialogklasse erweitert.
-- Gegen RDCMan 3.12 gebaut und geprüft. 3.21 für v0.2.0 noch nicht erneut bestätigt.
+- Fixed dialog flicker by showing dialogs only after they are built and synchronously repainted; confirmed in 3.12.
+- Dark scrollbars, gray tab and text field borders and KeeTheme folder icons.
+- Server and connection state icons are kept; the original look is restored on Light and on shutdown.
+- Early theme selection in PreLoad; tests extended with RDCMan's own dialog class.
+- Built and tested against RDCMan 3.12. 3.21 not yet re-confirmed for v0.2.0.
 ## 0.1.0 — 2026-10-06
 
-- Eigenständiges MEF-Theme-Plugin für unveränderte RDCMan-EXEs.
-- Hell, Dunkel und Windows-Einstellung mit Wiederherstellung der ursprünglichen Darstellung.
-- Dark-Palette für eigene Fenster, Dialoge, Menüs und Controls.
-- Isolierte Prüfungen mit 3.12/.NET 8 und derselben DLL mit 3.21/.NET 10.
-- Build-Skript, Quellcode und isolierter Testhost veröffentlicht.
-
-
+- Standalone MEF theme plugin for unchanged RDCMan EXEs.
+- Light, Dark and Windows setting with restoration of the original look.
+- Dark palette for RDCMan's own windows, dialogs, menus and controls.
+- Isolated tests with 3.12/.NET 8 and the same DLL with 3.21/.NET 10.
+- Build script, source code and isolated test host published.
+

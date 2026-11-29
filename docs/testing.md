@@ -1,28 +1,62 @@
-# Prüfstand v0.1.0
+# Test bench
 
-Stand: 6. Oktober 2026.
+## 0.2.2-n23 (fork for RDCMan 3.23)
 
-## Integrität und Schnittstelle
+Status: 2026-11-29.
 
-Die veröffentlichte Plugin-DLL wurde ursprünglich gegen die unveränderte RDCMan-3.12-Assembly gebaut. Sie nutzt `IPlugin`, `IPluginContext`, `IMainForm`, `IUndockedServerForm` und `IServerTree` aus RDCMans MEF-Plugin-Schnittstelle. Die betreffenden Methodenverträge wurden in 3.12 und 3.21 statisch verglichen und sind identisch. Beide Versionen suchen nach `Plugin.*.dll` im Programmverzeichnis.
+### Environment
 
-RDCMan 3.12 enthält .NET 8; die geprüfte 3.21 enthält .NET 10.0.11. Der ergänzende 3.21-Test lief mit deren extrahierter Assembly unter WindowsDesktop .NET 10.0.12. Die bestehende v0.1.0-DLL wurde dabei unverändert geladen.
+- RDCMan 3.23.0.0, a .NET 10 single-file bundle. Build references were extracted from that EXE with `tools/Build.ps1`; the EXE was not changed.
+- Tests ran on the WindowsDesktop .NET 10 runtime, on a display with 125 % scaling (120 DPI).
+- The test host now uses `HighDpiMode.PerMonitorV2`, the same DPI mode RDCMan 3.23 sets at startup.
 
-Es werden keine EXE-, IL- oder Speicherpatches verwendet. Farbwechsel des originalen Serverbaums und der Serverbeschriftungen werden über UI-Farbänderungsereignisse ausgeglichen. Die readonly-Farbfelder der Anwendung werden nicht überschrieben. Der Plugin-Code hat keine `.rdg`-Dateizugriffe und keine Verbindungskommandos.
+### How the 3.23 regressions were analysed
 
-## Erfolgreiche isolierte Tests
+RDCMan's dialog classes were inspected read-only through .NET reflection and IL decoding; no decompiler was installed. Findings:
 
-- `DirectoryCatalog("Plugin.*.dll")`, MEF-Export und Plugin-Lifecycle.
-- Hell/Dunkel/System einschließlich simulierter automatischer Windows-Farbwechsel.
-- Wiederholtes Umschalten und Wiederherstellung von Farben, geerbten Farbwerten, FlatStyle, DrawMode, OwnerDraw und Menü-Renderer.
-- Neue Controls/Dialoge und dynamische Untermenüs.
-- Ausgleich simulierter Fokus-Farbwechsel und AxHost-Ausschluss.
-- Speicherung und Laden der Auswahl über Plugin-XML.
-- Shutdown und Entfernung des eigenen Menüs.
-- Visuelle Kontrolle von Testbildern.
+- Options (`GlobalOptionsDialog`), Default connection settings (`DefaultGroupPropertiesDialog`) and the smart group dialog (`SmartGroupPropertiesDialog`) all derive from `TabbedSettingsDialog : RdcDialog : Form`. `RdcDialog._acceptButton` still exists. OK and Cancel are placed below the TabControl, directly on the dialog.
+- OK did not close dialogs on mouse click: `Button.OnMouseUp` (identical in .NET 8 and 10) raises `Click` only when `WindowFromPoint` returns the button. The confirmation batch set `Opacity=0` before the button handled the mouse release, and a layered window with alpha 0 is skipped by hit testing (measured). Alpha 1/255 is still hit-testable.
+- OK/Cancel hidden in the smart group dialog: switching `TabControl.DrawMode` recreates the handle and marks the TabControl's size as requiring scaling. The smart group page re-runs auto-scaling after the dialog is shown, so at 120 DPI the TabControl grew from 650×438 to 812×548 and covered the buttons. Reproduced by opening RDCMan's real `SmartGroupPropertiesDialog` off-screen in light and dark mode.
+- Server tree images in 3.23: 0–4 connection states, 5 Group, 6 GroupConnecting, 7 SmartGroup, 8 File (`RdcMan.ImageConstants`). In 3.12, 6 was SmartGroup.
 
-Die Testfenster sind synthetisch. Die Tests führen keine echten RDCMan-Verbindungen, Serverobjekte oder `.rdg`-Lade-/Speicheroperationen aus. Die Verwendung mit 3.12 und der Start mit 3.21 wurden zusätzlich vom Anwender bestätigt; das ist kein vollständiger RDP-Regressionstest.
+### Automated checks added
 
-## Grenzen
+- The confirming dialog keeps a non-zero layered alpha, both for validation and for mouse release.
+- A dark TabControl keeps its size when its dialog re-runs auto-scaling (fails without the fix at 120 DPI).
+- Disposed controls are removed from the tracking list.
+- The `_acceptButton` lookup is cached per type, including types without the field.
+- Exactly one `UserPreferenceChanged` subscription while running, none after shutdown.
+- Enter on another focused button does not start a confirmation batch.
+- The group and smart group images are replaced at the indexes RDCMan reports, and all other images are left unchanged.
+- English and German menu texts by UI culture.
 
-Native Systemdialoge, Tray-Kontext, manche Systemflächen und Titelleisten sind nicht vollständig dunkel bestätigt. Neue Fenster können einen hellen ersten Frame zeigen. Das Projekt bewertet oder repariert keine Versionsprobleme von RDCMan wie Laufwerksumleitung oder Console-Verbindungen.
+Not yet done: confirmation in a real RDCMan 3.23 session, and re-testing against 3.12.
+
+## v0.1.0 (upstream)
+
+Status: 2026-10-06.
+
+### Integrity and interface
+
+The published plugin DLL was originally built against the unchanged RDCMan 3.12 assembly. It uses `IPlugin`, `IPluginContext`, `IMainForm`, `IUndockedServerForm` and `IServerTree` from RDCMan's MEF plugin interface. These method contracts were compared statically in 3.12 and 3.21 and are identical. Both versions look for `Plugin.*.dll` in the program folder.
+
+RDCMan 3.12 contains .NET 8; the tested 3.21 contains .NET 10.0.11. The additional 3.21 test ran with its extracted assembly under WindowsDesktop .NET 10.0.12. The existing v0.1.0 DLL was loaded unchanged.
+
+No EXE, IL or memory patches are used. Color changes of the original server tree and server labels are compensated through UI color change events. The application's readonly color fields are not overwritten. The plugin code has no `.rdg` file access and no connection commands.
+
+### Successful isolated tests
+
+- `DirectoryCatalog("Plugin.*.dll")`, MEF export and plugin lifecycle.
+- Light/Dark/System including simulated automatic Windows color changes.
+- Repeated switching and restoration of colors, inherited color values, FlatStyle, DrawMode, OwnerDraw and menu renderer.
+- New controls/dialogs and dynamic submenus.
+- Compensation of simulated focus color changes and AxHost exclusion.
+- Saving and loading the selection through plugin XML.
+- Shutdown and removal of the plugin's own menu.
+- Visual check of test images.
+
+The test windows are synthetic. The tests do not run real RDCMan connections, server objects or `.rdg` load/save operations. Use with 3.12 and startup with 3.21 were additionally confirmed by the user; this is not a full RDP regression test.
+
+### Limitations
+
+Native system dialogs, the tray context menu, some system surfaces and title bars are not confirmed fully dark. New windows can show a light first frame. The project does not assess or fix RDCMan version issues such as drive redirection or console connections.

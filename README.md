@@ -1,85 +1,89 @@
-# RDCMan Dark Mode – Remotedesktop Verbindungs-Manager
+# RDCMan Dark Mode for RDCMan 3.23
 
-![RDCMan Dark Mode – Hauptfenster und Serverbaum](docs/images/rdcman-dark-overview.png)
+![RDCMan Dark Mode – main window and server tree](docs/images/rdcman-dark-overview.png)
 
-![RDCMan Dark Mode – Serverübersicht](docs/images/rdcman-dark-server-tiles.png)
+![RDCMan Dark Mode – server overview](docs/images/rdcman-dark-server-tiles.png)
 
-Ein separates Dark-Mode-Plugin für Microsoft Sysinternals **Remote Desktop Connection Manager (RDCMan)**, auf Deutsch **Remotedesktop Verbindungs-Manager** (auch Remotedesktop-Verbindungsmanager). Die Original-EXE bleibt unverändert und behält ihre Signatur.
+A separate dark mode plugin for Microsoft Sysinternals **Remote Desktop Connection Manager (RDCMan)**, in German **Remotedesktop Verbindungs-Manager**. The original EXE stays unchanged and keeps its signature.
 
-**Hell · Dunkel · Windows-Einstellung** – direkt im Menü **Darstellung** umschalten. Die Windows-Einstellung folgt der Farbeinstellung für Apps.
+**This is a fork of [kulmi84/rdcman-dark-mode](https://github.com/kulmi84/rdcman-dark-mode), adapted for RDCMan 3.23.** Upstream v0.2.1 was tested against RDCMan 3.12. The changes in this fork were made with the help of Claude, Anthropic's AI assistant. See [CHANGELOG.md](CHANGELOG.md) for what changed in 0.2.2-n23.
 
-**Neu in v0.2.1:** Weißes Aufblitzen beim Speichern neuer Einträge in RDCMan 3.12 behoben und vom Anwender bestätigt. Der Dialog bleibt während der Bestätigung transparent; bei ungültigen Eingaben wird er wieder angezeigt. Dunkle Scrollbalken, graue Rahmen und Ordnersymbole im KeeTheme-Stil bleiben erhalten.
+**Light · Dark · Use Windows setting**: switch in the **Appearance** menu. "Use Windows setting" follows the Windows app color mode.
+
+## Changes in 0.2.2-n23
+
+- OK closes Options and Default connection settings again when clicked with the mouse in dark mode.
+- OK and Cancel are visible in the smart group dialog in dark mode at display scaling above 100 %.
+- Smart groups get the modern folder icon in RDCMan 3.23 (the image order changed in 3.23).
+- System mode reacts to Windows color mode changes without polling, and a missing registry value means light.
+- Menu texts are English, or German when the Windows display language is German.
 
 ## Installation
 
-1. Eine originale RDCMan **3.12** verwenden. v0.2.1 ist für 3.12 geprüft; der bisherige Prüfstand für 3.21 bezieht sich auf v0.1.0. [Offizieller Microsoft-Download](https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman).
-2. [v0.2.1-ZIP herunterladen](https://github.com/kulmi84/rdcman-dark-mode/releases/tag/v0.2.1), entpacken und `Plugin.RDCManTheme.dll` direkt neben `RDCMan.exe` ablegen.
-3. RDCMan starten und im Menü **Darstellung** den gewünschten Modus wählen.
+1. Use an original RDCMan **3.23**. [Official Microsoft download](https://learn.microsoft.com/en-us/sysinternals/downloads/rdcman).
+2. Build `Plugin.RDCManTheme.dll` from source (see below) and place it directly next to `RDCMan.exe`.
+3. Close RDCMan before copying the DLL, then start RDCMan and choose a mode in the **Appearance** menu.
 
-Beim ersten Start ist Dunkel ausgewählt. Die Auswahl wird über RDCMans vorhandene globale Plugin-Einstellungen gespeichert. Für weitere Rechner EXE und Plugin-DLL gemeinsam kopieren. Keine zusätzliche Theme-DLL und kein zusätzlicher Runtime-Installer sind nötig.
+Dark is selected on first start. The choice is stored in RDCMan's existing global plugin settings. To use it on other computers, copy the EXE and the plugin DLL together. No extra theme DLL or runtime installer is needed.
 
-Die Plugin-DLL ist unsigniert. SHA-256 der ausgelieferten v0.2.1-DLL:
+The plugin DLL is unsigned. The build script prints the SHA-256 hash of the DLL it produces.
 
-```text
-B5A912F77737ECAE1BB2467513164EA10D098AC06CD6AC63201BB83CCFE028DC
-```
+## Features
 
-## Funktionsumfang
+- Main window, server tree, menu bar, context menus and dynamic submenus.
+- RDCMan's own dialogs and settings, tabs, input fields, buttons, group boxes and list headers.
+- New controls and windows are themed as they appear, and focus-driven color changes are compensated.
+- Dark scrollbars in multiline text fields and gray tab and text field borders.
+- Light outline folder icons in KeeTheme style for groups and smart groups; server and connection state images are kept.
+- Original colors, folder icons and drawing styles are restored when switching to Light.
+- RDP/AxHost controls and their child controls are excluded.
 
-- Hauptfenster, Serverbaum, Menüleiste, Kontextmenüs und dynamische Untermenüs.
-- Eigene Dialoge und Einstellungen, Tabs, Eingabefelder, Buttons, Gruppenrahmen und Listenköpfe.
-- Erfassung neuer Controls und Fenster sowie Ausgleich von Fokus-Farbwechseln.
-- Dunkle Scrollbalken mehrzeiliger Textfelder und graue Registerkarten-/Textfeldrahmen.
-- Helle Kontur-Ordnersymbole wie in KeeTheme; Server- und Verbindungsstatus-Bilder bleiben erhalten.
-- Wiederherstellung der ursprünglichen Farben, Ordnersymbole und Zeichenstile beim Wechsel zu Hell.
-- RDP-/AxHost-Controls und ihre Unterbäume sind ausgeschlossen.
+Palette: background `#1E1E1E`, panels `#252526`, menus `#2D2D30`, text `#F1F1F1`, inactive text `#BEBEBE`.
 
-Palette: Hintergrund `#1E1E1E`, Panels `#252526`, Menüs `#2D2D30`, Text `#F1F1F1`, inaktiver Text `#BEBEBE`.
+## Settings and theme selection
 
-## Einstellungen und Theme-Auswahl
+![Server settings with dark scrollbars](docs/images/server-properties-dark.png)
 
-![Server-Einstellungen mit dunklen Scrollbalken](docs/images/server-properties-dark.png)
+![Theme selection menu](docs/images/theme-selection-dark.png)
 
-![Theme-Auswahl im Menü Darstellung](docs/images/theme-selection-dark.png)
+The screenshots are from upstream and show the German menu texts.
 
-## Kompatibilität und Prüfstand
+## Compatibility and test status
 
-| Version | Prüfung |
+| Version | Testing |
 |---|---|
-| 3.12 / .NET 8 | v0.2.1: isolierte Theme-Tests und RDCMans eigene TabbedSettingsDialog-Klasse geprüft; Öffnen und Speichern von Dialogen vom Anwender als flackerfrei bestätigt |
-| 3.21 / .NET 10 | v0.1.0-Prüfstand, v0.2.1 noch nicht erneut bestätigt. Dieselbe damalige DLL: identische verwendete Plugin-Verträge und isolierte Theme-Tests erfolgreich; Start in echter RDCMan-Instanz vom Anwender bestätigt |
+| 3.23 / .NET 10 | 0.2.2-n23: built against 3.23, isolated tests including RDCMan's per-monitor DPI mode at 125 % scaling, and RDCMan's own smart group dialog opened off-screen in light and dark mode. Confirmation in a real RDCMan 3.23 session is pending. |
+| 3.12 / .NET 8 | Upstream v0.2.1: isolated theme tests and RDCMan's own TabbedSettingsDialog class; opening and saving dialogs confirmed flicker-free by the upstream author. Not re-tested for 0.2.2-n23. |
+| 3.21 / .NET 10 | Upstream v0.1.0 only. |
 
-Der Testhost prüft MEF-Erkennung, Plugin-Lifecycle, mehrfaches Umschalten, Wiederherstellung der Darstellung, neue Fenster/Controls, dynamische Menüs, AxHost-Ausschluss, Plugin-XML sowie simulierte Änderungen der Windows-Farbeinstellung. Echte RDP-Verbindungen und `.rdg`-Roundtrips wurden nicht im Testhost geprüft. Das Plugin behebt keine Verbindungsprobleme von RDCMan.
+The test host checks MEF discovery, the plugin lifecycle, repeated switching, restoration of the original look, new windows and controls, dynamic menus, AxHost exclusion, plugin XML and simulated Windows color mode changes. Real RDP connections and `.rdg` round trips are not tested in the test host. The plugin does not fix connection problems in RDCMan.
 
-Native Windows-Dateiauswahl, System-MessageBoxen, manche Systemflächen und der Tray-Kontext sind nicht vollständig dunkel bestätigt. Titelleisten hängen von Windows-Version und Desktop-Stil ab. RDCMans eigene Einstellungsdialoge werden im dunklen Modus erst nach ihrem Aufbau und synchronem Neuzeichnen eingeblendet; dieser Fix wurde in 3.12 bestätigt. Beim Speichern wird der Dialog ebenfalls bis nach der Bestätigung transparent gehalten; bei ungültiger Eingabe wird er nach dunklem Neuzeichnen wieder angezeigt. Das wurde in 3.12 bestätigt. Helle RDP-Anzeigeflächen beim Verbindungsversuch und der helle erste Frame beim Programmstart der unveränderten EXE sind davon getrennt und nicht behoben. [Weitere Prüfinformationen](docs/testing.md).
+Native Windows file dialogs, system message boxes, some system surfaces and the tray context menu are not confirmed fully dark. Title bars depend on the Windows version and desktop style. RDCMan's own settings dialogs are shown in dark mode only after they are built and synchronously repainted. While a dialog is being confirmed it is kept invisible (alpha 1/255, so the OK button still receives the click); if validation fails, it is shown again after a dark repaint. Light RDP display surfaces while connecting and the light first frame when the unchanged EXE starts are separate issues and are not fixed. [More test information](docs/testing.md).
 
-## Aus dem Quellcode bauen
+## Building from source
 
-Voraussetzungen: Windows, **PowerShell 7** und eine originale RDCMan-EXE. Kein SDK oder Python ist für das Build-Skript erforderlich.
-
-```powershell
-pwsh -File ./tools/Build.ps1 -RdcManExe "C:\Tools\RDCMan-3.12\RDCMan.exe"
-```
-
-Das Skript liest das .NET-Bundle statisch, extrahiert Build-Referenzen nach `build/refs` und kompiliert mit dem in PowerShell enthaltenen Roslyn-Compiler. Ergebnis: `build/Plugin.RDCManTheme.dll`. Die EXE wird nicht gestartet oder geändert. Für eine DLL, die beide geprüften Versionen abdeckt, gegen **3.12** bauen; ein Build gegen 3.21 richtet sich an dessen .NET-10-Laufzeit.
+Requirements: Windows, **PowerShell 7** and an original RDCMan EXE. No SDK or Python is needed for the build script.
 
 ```powershell
-pwsh -File ./tools/Build.ps1 -RdcManExe "C:\Tools\RDCMan-3.12\RDCMan.exe" -Test
+pwsh -File ./tools/Build.ps1 -RdcManExe "C:\Tools\RDCMan-3.23\RDCMan.exe"
 ```
 
-`-Test` baut und startet ausschließlich eigene Testfenster außerhalb des sichtbaren Desktops. Es führt nicht RDCMan Main oder Verbindungscode aus. Voraussetzung zum Ausführen des Tests ist zusätzlich eine installierte WindowsDesktop-.NET-Laufzeit passend zur gewählten Version. Ergebnis: `build/plugin-test-result.txt` und Testbilder.
+The script reads the .NET bundle statically, extracts build references to `build/refs` and compiles with the Roslyn compiler included in PowerShell. Output: `build/Plugin.RDCManTheme.dll`. The EXE is neither started nor changed. A build against 3.23 targets its .NET 10 runtime.
 
-## Entfernen
+```powershell
+pwsh -File ./tools/Build.ps1 -RdcManExe "C:\Tools\RDCMan-3.23\RDCMan.exe" -Test
+```
 
-Im Menü Darstellung **Für Deinstallation deaktivieren** wählen, RDCMan regulär schließen und danach die Plugin-DLL entfernen. So wird beim normalen Speichern/Beenden kein Plugin-Eintrag mehr gespeichert, der später eine Warnung über ein fehlendes Plugin auslösen könnte.
+`-Test` builds and starts only its own test windows outside the visible desktop. It does not run RDCMan's Main or any connection code. Running the test also requires an installed WindowsDesktop .NET runtime matching the chosen version. Output: `build/plugin-test-result.txt` and test images. Some checks only take effect with display scaling above 100 %.
 
-## Entwicklung
+## Removal
 
-`src/Plugin.cs` enthält die MEF-/RDCMan-Integration, `src/Theme.cs` die reversible Darstellung und `tests/PluginTest.cs` den isolierten Testhost. Änderungen bitte anhand beider Theme-Modi und der Wiederherstellung testen. Bei Fehlerberichten RDCMan-/Windows-Version, gewählten Modus und betroffenen Dialog nennen; Screenshots vorher von Servernamen oder Zugangsdaten bereinigen.
+In the Appearance menu choose **Disable for uninstall**, close RDCMan normally and then remove the plugin DLL. That way no plugin entry is saved on a normal save or exit that could later trigger a warning about a missing plugin.
 
-## Lizenz
+## Development
 
-Dieses eigenständige Plugin steht unter der [MIT-Lizenz](LICENSE). Microsoft RDCMan und Microsofts Bibliotheken sind nicht Bestandteil dieser Lizenz und werden hier nicht mitgeliefert. Dieses Projekt ist unabhängig von Microsoft.
+`src/Plugin.cs` contains the MEF/RDCMan integration, `src/Theme.cs` the reversible theming and `tests/PluginTest.cs` the isolated test host. Please test changes in both theme modes and with restoration to Light. In bug reports, include the RDCMan and Windows versions, the selected mode, the display scaling and the affected dialog; remove server names and credentials from screenshots first.
 
+## License
 
-
+This standalone plugin is licensed under the [MIT License](LICENSE). Microsoft RDCMan and Microsoft's libraries are not covered by this license and are not distributed here. This project is independent of Microsoft.
