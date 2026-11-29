@@ -78,7 +78,69 @@ namespace RdcManTheme {
    context.MainForm.MainMenuStrip.Items.Add(menu);
    BeginObserving();
    ObserveForms();SetMode(mode);
+   var tree=context.Tree as TreeView;
+   if(tree!=null)tree.AfterSelect+=TreeSelectionChanged;
+   try{WatchConnections(true);}catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme: connection state events unavailable: "+ex.Message);}
+   QueueServerImages();
   }
+  // RDCMan gives every server node ImageIndex=ConnectedServer (blue) and
+  // SelectedImageIndex=ConnectedSelectedServer (green), and TreeView shows the
+  // selected image only on the selected node. Other nodes of the same server
+  // (smart groups, Connected, Reconnect, Favorites) stayed blue. Show the
+  // selected image on every node of the selected server. RDCMan resets the
+  // indexes on each connection state change, ServerRef copies them from its
+  // Server, and the status sort maps them back with TranslateImage(...,false).
+  internal static Func<TreeNode,object> ServerOf=node=>{var server=node as ServerBase;return server==null?null:server.ServerNode;};
+  internal static Func<int,bool,int> ServerImage=TranslateServerImage;
+  static int[][] serverImages; // [0]=plain, [1]=selected, indexed by ImageConstants
+  static int TranslateServerImage(int image,bool selected) {
+   if(serverImages==null) {
+    serverImages=new int[2][]{new int[0],new int[0]};
+    try {
+     // ServerTree is internal; its public static TranslateImage holds the mapping.
+     var translate=typeof(IPlugin).Assembly.GetType("RdcMan.ServerTree")?.GetMethod("TranslateImage",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic);
+     var constants=typeof(IPlugin).Assembly.GetType("RdcMan.ImageConstants");
+     if(translate!=null && constants!=null && constants.IsEnum) {
+      int count=0;foreach(var value in Enum.GetValues(constants))count=Math.Max(count,Convert.ToInt32(value)+1);
+      var table=new int[2][]{new int[count],new int[count]};
+      for(int i=0;i<count;i++)for(int s=0;s<2;s++)table[s][i]=Convert.ToInt32(translate.Invoke(null,new object[]{Enum.ToObject(constants,i),s==1}));
+      serverImages=table;
+     }
+    } catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme: server image mapping unavailable: "+ex.Message);}
+   }
+   var map=serverImages[selected?1:0];
+   return image>=0 && image<map.Length?map[image]:image;
+  }
+  internal static void ShowSelectedServer(TreeView tree,bool clear) {
+   if(tree==null || tree.IsDisposed)return;
+   var target=clear || tree.SelectedNode==null?null:ServerOf(tree.SelectedNode);
+   var pending=new Stack<TreeNode>();foreach(TreeNode node in tree.Nodes)pending.Push(node);
+   while(pending.Count>0) {
+    var node=pending.Pop();var server=ServerOf(node);
+    if(server!=null){int index=node.ImageIndex,wanted=ServerImage(index,target!=null && server==target);if(wanted!=index)node.ImageIndex=wanted;}
+    foreach(TreeNode child in node.Nodes)pending.Push(child);
+   }
+  }
+  bool serverImagesQueued;
+  void QueueServerImages() {
+   // Run after RDCMan's own handlers have reset the images and added references.
+   var ui=context==null?null:context.MainForm as Control;
+   if(stopped || serverImagesQueued || ui==null || ui.IsDisposed || !ui.IsHandleCreated)return;
+   serverImagesQueued=true;
+   ui.BeginInvoke(new Action(()=>{
+    serverImagesQueued=false;
+    try{if(!stopped)ShowSelectedServer(context.Tree as TreeView,false);}
+    catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme server images: "+ex);}
+   }));
+  }
+  void TreeSelectionChanged(object sender,TreeViewEventArgs e) {QueueServerImages();}
+  // Separate method: if an RDCMan version lacks the event, the JIT failure is
+  // thrown at the call site, where PostLoad and Shutdown catch it.
+  [MethodImpl(MethodImplOptions.NoInlining)]
+  void WatchConnections(bool watch) {
+   if(watch)Server.ConnectionStateChanged+=ConnectionStateChanged;else Server.ConnectionStateChanged-=ConnectionStateChanged;
+  }
+  void ConnectionStateChanged(ConnectionStateChangedEventArgs e) {QueueServerImages();}
   void BeginObserving() {
    if(stopped)return;
    // The CALLWNDPROC hook only makes dialogs dark earlier. If it cannot be
@@ -251,6 +313,11 @@ namespace RdcManTheme {
    // SystemEvents is static; unsubscribe so it does not keep the plugin alive.
    if(observing)SystemEvents.UserPreferenceChanged-=PreferenceChanged;
    Application.Idle-=Idle;Application.RemoveMessageFilter(this);
+   if(started) {
+    var tree=context==null?null:context.Tree as TreeView;
+    try{WatchConnections(false);}catch(Exception){}
+    if(tree!=null){tree.AfterSelect-=TreeSelectionChanged;try{ShowSelectedServer(tree,true);}catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme server images: "+ex.Message);}}
+   }
    Theme.SetDark(false);
    if(menu!=null){if(menu.Owner!=null)menu.Owner.Items.Remove(menu);menu.Dispose();}
   }

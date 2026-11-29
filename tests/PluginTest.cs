@@ -211,6 +211,37 @@ public static class PluginTest {
      Assert(scaledTabs.DrawMode==TabDrawMode.OwnerDrawFixed && scaledTabs.Size==shownSize,"Dark TabControl is not scaled twice when the dialog re-runs auto-scaling (size "+shownSize+" -> "+scaledTabs.Size+", dpi "+scaled.DeviceDpi+")");
      scaled.Close();
     }
+    {
+     // Selected server: every node of the server selected in the tree shows the selected image.
+     // Synthetic nodes use Tag as their server and the 3.23 mapping (1<->2 connecting, 3<->4 connected).
+     const System.Reflection.BindingFlags S=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic;
+     var serverOfField=typeof(ThemePlugin).GetField("ServerOf",S);var imageField=typeof(ThemePlugin).GetField("ServerImage",S);
+     var show=typeof(ThemePlugin).GetMethod("ShowSelectedServer",S);
+     var realServerOf=serverOfField.GetValue(null);var realImage=(Func<int,bool,int>)imageField.GetValue(null);
+     int real3=realImage(3,true),real4=realImage(4,false),real1=realImage(1,true),realGroup=realImage(groupIndex,true);
+     Assert(real3==3 || (real3==4 && real4==3 && real1==2 && realGroup==groupIndex),"RDCMan's TranslateImage mapping, when available, maps Connected<->ConnectedSelected and leaves groups alone ("+real3+","+real4+","+real1+","+realGroup+")");
+     serverOfField.SetValue(null,new Func<TreeNode,object>(n=>n.Tag));
+     imageField.SetValue(null,new Func<int,bool,int>((i,selected)=>selected?(i==3?4:i==1?2:i):(i==4?3:i==2?1:i)));
+     try {
+      using(var servers=new TreeView{Location=new Point(10,10),Size=new Size(200,200)}){
+       form.Controls.Add(servers);
+       object hv=new object(),h=new object();
+       Func<TreeNode,string,object,int,TreeNode> add=(parent,name,server,image)=>{var n=parent.Nodes.Add(name);n.Tag=server;n.ImageIndex=image;n.SelectedImageIndex=image==3?4:image==1?2:image;return n;};
+       var connected=servers.Nodes.Add("Connected");var smart=servers.Nodes.Add("home.n23");
+       var hvConnected=add(connected,"hv",hv,3);var hConnected=add(connected,"h",h,3);var hvSmart=add(smart,"hv",hv,3);var hSmart=add(smart,"h",h,3);var other=add(smart,"other",new object(),0);
+       Action<bool> refresh=clear=>show.Invoke(null,new object[]{servers,clear});
+       servers.SelectedNode=hvConnected;refresh(false);
+       Assert(hvConnected.ImageIndex==4 && hvSmart.ImageIndex==4 && hConnected.ImageIndex==3 && hSmart.ImageIndex==3 && other.ImageIndex==0,"All nodes of the selected server show the selected image, other servers keep theirs");
+       hSmart.ImageIndex=1;servers.SelectedNode=hSmart;refresh(false);
+       Assert(hvConnected.ImageIndex==3 && hvSmart.ImageIndex==3 && hConnected.ImageIndex==4 && hSmart.ImageIndex==2,"Moving the selection restores the previous server and follows each node's own state");
+       servers.SelectedNode=smart;refresh(false);
+       Assert(hConnected.ImageIndex==3 && hSmart.ImageIndex==1 && hvSmart.ImageIndex==3,"Selecting a group shows no selected server images");
+       servers.SelectedNode=hvSmart;refresh(false);refresh(true);
+       Assert(hvConnected.ImageIndex==3 && hvSmart.ImageIndex==3,"Clearing (shutdown) restores the plain images");
+       form.Controls.Remove(servers);
+      }
+     } finally {serverOfField.SetValue(null,realServerOf);imageField.SetValue(null,realImage);}
+    }
     int subscribed=PreferenceSubscriptions(plugin);Assert(subscribed==1 || subscribed<0,"Exactly one UserPreferenceChanged subscription after PreLoad+PostLoad ("+subscribed+")");
     plugin.Shutdown();Assert(PreferenceSubscriptions(plugin)<=0,"Shutdown unsubscribes from UserPreferenceChanged");
     Assert(form.BackColor==originalBack,"Shutdown restores original colors");Assert(!form.MainMenuStrip.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Appearance"),"Shutdown removes own menu");
