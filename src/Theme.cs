@@ -46,6 +46,9 @@ namespace RdcManTheme {
   public static void SetDark(bool dark) {
    DarkEnabled=dark;
    Switching=true;
+   // Every opened dialog adds entries; drop collected or disposed controls so
+   // the list does not grow for the lifetime of RDCMan.
+   Tracked.RemoveAll(weak=>{Control c;return !weak.TryGetTarget(out c) || c.IsDisposed;});
    try {var targets=Tracked.ToArray();
     foreach(var weak in targets){Control c;if(weak.TryGetTarget(out c)&&!c.IsDisposed){Apply(c);c.Invalidate(true);}}
    }finally{Switching=false;}

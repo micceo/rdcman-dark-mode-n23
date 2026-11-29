@@ -149,6 +149,10 @@ public static class PluginTest {
      Assert(!plugin.PreFilterMessage(ref enter) && batches.Contains(confirmation),"Enter starts confirmation batch without suppressing input");
      confirmation.Close();Application.DoEvents();Assert(!confirmation.Visible && !batches.Contains(confirmation),"Keyboard confirmation cleanup does not reopen dialog");
     }
+    var tracked=(System.Collections.Generic.List<WeakReference<Control>>)typeof(Theme).GetField("Tracked",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).GetValue(null);
+    var gone=new TextBox();Theme.Apply(gone);Assert(tracked.Any(w=>{Control c;return w.TryGetTarget(out c) && c==gone;}),"Applied control is tracked");
+    gone.Dispose();plugin.SetMode(ThemeMode.Dark);
+    Assert(!tracked.Any(w=>{Control c;return !w.TryGetTarget(out c) || c.IsDisposed;}),"SetDark drops disposed and collected controls from Tracked");
     using(var scaled=new Form{AutoScaleMode=AutoScaleMode.Dpi,AutoScaleDimensions=new SizeF(96,96),ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new Point(-20000,-20000)}){
      // RDCMan 3.23's smart group page re-runs auto-scaling on its dialog after
      // it is shown (SuspendLayout, AutoScaleDimensions=96, ResumeLayout).
