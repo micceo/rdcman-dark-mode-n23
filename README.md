@@ -6,9 +6,16 @@
 
 A separate dark mode plugin for Microsoft Sysinternals **Remote Desktop Connection Manager (RDCMan)**, in German **Remotedesktop Verbindungs-Manager**. The original EXE stays unchanged and keeps its signature.
 
-**This is a fork of [kulmi84/rdcman-dark-mode](https://github.com/kulmi84/rdcman-dark-mode), adapted for RDCMan 3.23.** Upstream v0.2.1 was tested against RDCMan 3.12. The changes in this fork were made with the help of Claude, Anthropic's AI assistant. See [CHANGELOG.md](CHANGELOG.md) for what changed in 0.2.2-n23.
+**This is a fork of [kulmi84/rdcman-dark-mode](https://github.com/kulmi84/rdcman-dark-mode), adapted for RDCMan 3.23.** Upstream v0.2.1 was tested against RDCMan 3.12. The changes in this fork were made with the help of Claude, Anthropic's AI assistant. See [CHANGELOG.md](CHANGELOG.md) for what changed in 0.2.2-n23 and 0.2.3-n23.
 
 **Light · Dark · Use Windows setting**: switch in the **Appearance** menu. "Use Windows setting" follows the Windows app color mode.
+
+## Changes in 0.2.3-n23
+
+- Every node of the selected server shows the selected image (green when connected), so the same server in Connected, a smart group and its own group is highlighted alike. Before, only the selected node was green.
+- A dialog no longer blinks when the mouse is released outside OK, or when Enter closes an open drop-down list.
+- An error in the plugin's message filter is logged instead of reaching RDCMan's message loop.
+- The DLL carries its version (`[Reflection.AssemblyName]::GetAssemblyName(path).Version` shows 0.2.3.0).
 
 ## Changes in 0.2.2-n23
 
@@ -26,10 +33,10 @@ A separate dark mode plugin for Microsoft Sysinternals **Remote Desktop Connecti
 
 Dark is selected on first start. The choice is stored in RDCMan's existing global plugin settings. To use it on other computers, copy the EXE and the plugin DLL together. No extra theme DLL or runtime installer is needed.
 
-The plugin DLL is unsigned. SHA-256 of the 0.2.2-n23 DLL in `dist/`:
+The plugin DLL is unsigned. SHA-256 of the 0.2.3-n23 DLL in `dist/`:
 
 ```text
-EB0855C3BA413905A1CDAE0A20C16C6300E5022DAD3CEE0B18F1EE61AB404600
+2E581A409023621AA5EBE086930D13F50C251C8A0834BBC9FDCF34CF7B7138D4
 ```
 
 Builds are not byte-identical, so a DLL you build yourself has a different hash; the build script prints it.
@@ -41,6 +48,7 @@ Builds are not byte-identical, so a DLL you build yourself has a different hash;
 - New controls and windows are themed as they appear, and focus-driven color changes are compensated.
 - Dark scrollbars in multiline text fields and gray tab and text field borders.
 - Light outline folder icons in KeeTheme style for groups and smart groups (smart groups with a yellow filter funnel); server and connection state images are kept.
+- Every node of the selected server shows RDCMan's selected image, not only the selected node (in Light too).
 - Original colors, folder icons and drawing styles are restored when switching to Light.
 - RDP/AxHost controls and their child controls are excluded.
 
@@ -58,8 +66,8 @@ The screenshots are from upstream and show the German menu texts.
 
 | Version | Testing |
 |---|---|
-| 3.23 / .NET 10 | 0.2.2-n23: built against 3.23, isolated tests including RDCMan's per-monitor DPI mode at 125 % scaling, and RDCMan's own smart group dialog opened off-screen in light and dark mode. Confirmation in a real RDCMan 3.23 session is pending. |
-| 3.12 / .NET 8 | Upstream v0.2.1: isolated theme tests and RDCMan's own TabbedSettingsDialog class; opening and saving dialogs confirmed flicker-free by the upstream author. Not re-tested for 0.2.2-n23. |
+| 3.23 / .NET 10 | 0.2.3-n23: built against 3.23, isolated tests including RDCMan's per-monitor DPI mode at 125 % scaling, and RDCMan's own smart group dialog opened off-screen in light and dark mode. Confirmed in a real RDCMan 3.23 session: OK in Options and the smart group dialog, folder icons, and the selected server images. |
+| 3.12 / .NET 8 | Upstream v0.2.1: isolated theme tests and RDCMan's own TabbedSettingsDialog class; opening and saving dialogs confirmed flicker-free by the upstream author. Not re-tested for the n23 versions. |
 | 3.21 / .NET 10 | Upstream v0.1.0 only. |
 
 The test host checks MEF discovery, the plugin lifecycle, repeated switching, restoration of the original look, new windows and controls, dynamic menus, AxHost exclusion, plugin XML and simulated Windows color mode changes. Real RDP connections and `.rdg` round trips are not tested in the test host. The plugin does not fix connection problems in RDCMan.

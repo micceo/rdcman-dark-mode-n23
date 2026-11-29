@@ -1,5 +1,14 @@
 # Test bench
 
+## 0.2.3-n23
+
+Status: 2026-11-29.
+
+- Server images in 3.23: `RdcTreeNode.ChangeImageIndex` sets `ImageIndex` to the plain state (3 Connected) and `SelectedImageIndex` to the selected state (4 ConnectedSelected); `ServerRef` copies both from its `Server`. TreeView shows the selected image only on the selected node. The status sort (`ServerTreeSortComparer`) compares `TranslateImage(ImageIndex, false)`, so a node showing image 4 still sorts as 3.
+- The plugin reads the mapping from RDCMan's `ServerTree.TranslateImage` (internal type, read through reflection). The test host could read it from RDCMan 3.23.
+- Automated checks added: all nodes of the selected server get the selected image and other servers keep theirs; moving the selection or selecting a group restores them; shutdown restores the plain images; a mouse release outside OK and Enter in an open drop-down list start no confirmation batch; an exception inside the message filter is contained and the dialog is restored; the DLL carries a version.
+- Confirmed by the user in a real RDCMan 3.23 session: the selected server is green in Connected, in smart groups and in its own group, and turns blue again when another node is selected.
+
 ## 0.2.2-n23 (fork for RDCMan 3.23)
 
 Status: 2026-11-29.
@@ -31,7 +40,7 @@ RDCMan's dialog classes were inspected read-only through .NET reflection and IL 
 - The group and smart group images are replaced at the indexes RDCMan reports, and all other images are left unchanged.
 - English and German menu texts by UI culture.
 
-Not yet done: confirmation in a real RDCMan 3.23 session, and re-testing against 3.12.
+Confirmed by the user in a real RDCMan 3.23 session on 2026-11-29: OK closes Options, and OK/Cancel are visible and work in the smart group dialog. Not yet done: re-testing against 3.12.
 
 ## v0.1.0 (upstream)
 
