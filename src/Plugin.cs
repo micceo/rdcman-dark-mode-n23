@@ -293,11 +293,15 @@ namespace RdcManTheme {
     if(dialog!=null && !confirmingDialogs.Contains(dialog)) {
      var accept=AcceptButtonOf(dialog);
      var key=(Keys)message.WParam.ToInt32();
-     bool mouse=message.Msg==0x202 && control==accept;
+     // The button keeps the mouse capture, so it also gets the release after
+     // the pointer left it. Like Button.OnMouseUp, only a release over the
+     // button clicks; otherwise the batch would just blink the dialog.
+     long position=message.LParam.ToInt64();
+     bool mouse=message.Msg==0x202 && control==accept && accept.ClientRectangle.Contains((short)(position&0xffff),(short)((position>>16)&0xffff));
      // Enter confirms only when it reaches the accept button: a multiline text
-     // box inserts a newline, and another focused button (Cancel, Add...)
-     // clicks itself instead of OK.
-     bool enterAccepts=!(control is TextBoxBase && ((TextBoxBase)control).Multiline) && !(control is IButtonControl && control!=accept);
+     // box inserts a newline, another focused button (Cancel, Add...) clicks
+     // itself instead of OK, and an open drop-down list only closes.
+     bool enterAccepts=!(control is TextBoxBase && ((TextBoxBase)control).Multiline) && !(control is IButtonControl && control!=accept) && !(control is ComboBox && ((ComboBox)control).DroppedDown);
      bool keyboard=(message.Msg==0x101 && key==Keys.Space && control==accept) || (message.Msg==0x100 && key==Keys.Enter && enterAccepts);
      if(accept!=null && accept.Enabled && (mouse || keyboard))BatchConfirmation(dialog);
     }

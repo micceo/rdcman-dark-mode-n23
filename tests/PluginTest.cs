@@ -195,6 +195,12 @@ public static class PluginTest {
       try{passed=!probe.PreFilterMessage(ref probeClick);}catch(Exception){passed=false;}
       Assert(passed && confirmation.Opacity==1 && IsWindowVisible(other.Handle),"Message filter exception is contained; dialog opacity and redraw restored");
      }
+     var releaseOutside=Message.Create(confirmation.Confirm.Handle,0x202,IntPtr.Zero,new IntPtr(unchecked((int)0xFFFBFFFB)));
+     Assert(!plugin.PreFilterMessage(ref releaseOutside) && !batches.Contains(confirmation) && confirmation.Opacity==1,"Mouse release outside the accept button (captured) does not start a confirmation batch");
+     var dropList=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Top=120};dropList.Items.AddRange(new object[]{"A","B"});confirmation.Controls.Add(dropList);dropList.DroppedDown=true;
+     var enterList=Message.Create(dropList.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
+     Assert(dropList.DroppedDown && !plugin.PreFilterMessage(ref enterList) && !batches.Contains(confirmation),"Enter in an open drop-down list does not start a confirmation batch");
+     dropList.DroppedDown=false;Application.DoEvents();
      var enterOther=Message.Create(other.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
      Assert(!plugin.PreFilterMessage(ref enterOther) && !batches.Contains(confirmation),"Enter on another focused button does not start a confirmation batch");
      var enterField=Message.Create(field.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
