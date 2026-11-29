@@ -156,12 +156,18 @@ public static class PluginTest {
      Assert(lookup(confirmation)==confirmation.Confirm && lookup(sameType)==sameType.Confirm,"Accept button found per instance");
      Assert(lookup(plain)==null && lookup(plain)==null,"Form without _acceptButton yields null");
      Assert(acceptCache.Contains(typeof(ConfirmationForm)) && acceptCache.Contains(typeof(Form)) && acceptCache[typeof(Form)]==null,"Accept field lookup cached per type, including misses");
+     var other=new Button{Text="Cancel",Top=40};var field=new TextBox{Top=80};confirmation.Controls.Add(other);confirmation.Controls.Add(field);
      confirmation.Show();Application.DoEvents();
      var batches=(System.Collections.Generic.HashSet<Form>)typeof(ThemePlugin).GetField("confirmingDialogs",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(plugin);
      var click=Message.Create(confirmation.Confirm.Handle,0x202,IntPtr.Zero,IntPtr.Zero);
      Assert(!plugin.PreFilterMessage(ref click) && batches.Contains(confirmation),"Mouse release starts confirmation batch without BN_CLICKED and remains deliverable");
      Assert(LayeredAlpha(confirmation)>=1,"Mouse release keeps the dialog hit-testable so Button.OnMouseUp raises Click");
      Application.DoEvents();Assert(!batches.Contains(confirmation),"Mouse confirmation batch is released");
+     var enterOther=Message.Create(other.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
+     Assert(!plugin.PreFilterMessage(ref enterOther) && !batches.Contains(confirmation),"Enter on another focused button does not start a confirmation batch");
+     var enterField=Message.Create(field.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
+     Assert(!plugin.PreFilterMessage(ref enterField) && batches.Contains(confirmation),"Enter in a single-line field starts the confirmation batch");
+     Application.DoEvents();Assert(!batches.Contains(confirmation),"Field Enter batch is released");
      var enter=Message.Create(confirmation.Confirm.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
      Assert(!plugin.PreFilterMessage(ref enter) && batches.Contains(confirmation),"Enter starts confirmation batch without suppressing input");
      confirmation.Close();Application.DoEvents();Assert(!confirmation.Visible && !batches.Contains(confirmation),"Keyboard confirmation cleanup does not reopen dialog");

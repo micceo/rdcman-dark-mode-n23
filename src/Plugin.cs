@@ -208,7 +208,11 @@ namespace RdcManTheme {
      var accept=AcceptButtonOf(dialog);
      var key=(Keys)message.WParam.ToInt32();
      bool mouse=message.Msg==0x202 && control==accept;
-     bool keyboard=(message.Msg==0x101 && key==Keys.Space && control==accept) || (message.Msg==0x100 && key==Keys.Enter && !(control is TextBoxBase && ((TextBoxBase)control).Multiline));
+     // Enter confirms only when it reaches the accept button: a multiline text
+     // box inserts a newline, and another focused button (Cancel, Add...)
+     // clicks itself instead of OK.
+     bool enterAccepts=!(control is TextBoxBase && ((TextBoxBase)control).Multiline) && !(control is IButtonControl && control!=accept);
+     bool keyboard=(message.Msg==0x101 && key==Keys.Space && control==accept) || (message.Msg==0x100 && key==Keys.Enter && enterAccepts);
      if(accept!=null && accept.Enabled && (mouse || keyboard))BatchConfirmation(dialog);
     }
    }
