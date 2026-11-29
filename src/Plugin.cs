@@ -92,9 +92,7 @@ namespace RdcManTheme {
      if(message.Message==0x111 && message.LParam!=IntPtr.Zero && ((message.WParam.ToInt64()>>16)&0xffff)==0) {
       var dialog=Control.FromHandle(message.Window) as Form;
       if(dialog!=null && Theme.DarkEnabled && !confirmingDialogs.Contains(dialog)) {
-       var type=dialog.GetType();System.Reflection.FieldInfo accept=null;
-       while(type!=null && accept==null){accept=type.GetField("_acceptButton",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.DeclaredOnly);type=type.BaseType;}
-       var button=accept==null?null:accept.GetValue(dialog) as Control;
+       var button=AcceptButtonOf(dialog);
        if(button!=null && button.IsHandleCreated && button.Handle==message.LParam)BatchConfirmation(dialog);
       }
      }
@@ -107,6 +105,17 @@ namespace RdcManTheme {
     catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme dialog hook: "+ex);}
    }
    return CallNextHookEx(dialogHook,code,window,data);
+  }
+  // RDCMan dialogs keep their OK button in RdcDialog._acceptButton. Look the
+  // field up once per dialog type (UI thread only); null caches "not present".
+  static readonly Dictionary<Type,System.Reflection.FieldInfo> acceptFields=new Dictionary<Type,System.Reflection.FieldInfo>();
+  internal static Control AcceptButtonOf(Form dialog) {
+   var type=dialog.GetType();System.Reflection.FieldInfo field;
+   if(!acceptFields.TryGetValue(type,out field)) {
+    for(var t=type;t!=null && field==null;t=t.BaseType)field=t.GetField("_acceptButton",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.DeclaredOnly);
+    acceptFields[type]=field;
+   }
+   return field==null?null:field.GetValue(dialog) as Control;
   }
   void BatchConfirmation(Form dialog) {
    double opacity=dialog.Opacity;
@@ -189,9 +198,7 @@ namespace RdcManTheme {
     var control=Control.FromHandle(message.HWnd);
     var dialog=control==null?null:control.FindForm();
     if(dialog!=null && !confirmingDialogs.Contains(dialog)) {
-     var type=dialog.GetType();System.Reflection.FieldInfo field=null;
-     while(type!=null && field==null){field=type.GetField("_acceptButton",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.DeclaredOnly);type=type.BaseType;}
-     var accept=field==null?null:field.GetValue(dialog) as Control;
+     var accept=AcceptButtonOf(dialog);
      var key=(Keys)message.WParam.ToInt32();
      bool mouse=message.Msg==0x202 && control==accept;
      bool keyboard=(message.Msg==0x101 && key==Keys.Space && control==accept) || (message.Msg==0x100 && key==Keys.Enter && !(control is TextBoxBase && ((TextBoxBase)control).Multiline));

@@ -138,7 +138,13 @@ public static class PluginTest {
      Assert(validating.Visible && validating.Opacity==1 && edit.Enabled && edit.Text=="Corrected input","Validation keeps dialog visible and editable after drawing batch");
      batch.Invoke(plugin,new object[]{validating});validating.Close();Application.DoEvents();Assert(!validating.Visible,"Closing dialog during confirmation batch does not reopen it");
     }
-    using(var confirmation=new ConfirmationForm()){
+    using(var confirmation=new ConfirmationForm())using(var sameType=new ConfirmationForm())using(var plain=new Form()){
+     var acceptCache=(System.Collections.IDictionary)typeof(ThemePlugin).GetField("acceptFields",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).GetValue(null);
+     var acceptOf=typeof(ThemePlugin).GetMethod("AcceptButtonOf",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);
+     Func<Form,object> lookup=f=>acceptOf.Invoke(null,new object[]{f});
+     Assert(lookup(confirmation)==confirmation.Confirm && lookup(sameType)==sameType.Confirm,"Accept button found per instance");
+     Assert(lookup(plain)==null && lookup(plain)==null,"Form without _acceptButton yields null");
+     Assert(acceptCache.Contains(typeof(ConfirmationForm)) && acceptCache.Contains(typeof(Form)) && acceptCache[typeof(Form)]==null,"Accept field lookup cached per type, including misses");
      confirmation.Show();Application.DoEvents();
      var batches=(System.Collections.Generic.HashSet<Form>)typeof(ThemePlugin).GetField("confirmingDialogs",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(plugin);
      var click=Message.Create(confirmation.Confirm.Handle,0x202,IntPtr.Zero,IntPtr.Zero);
