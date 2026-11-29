@@ -167,21 +167,38 @@ namespace RdcManTheme {
    try{if(scaling!=null)RequiredScaling.SetValue(tabs,scaling);}catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme: could not restore TabControl scaling state: "+ex.Message);}
   }
   static void FolderIcons(TreeView tree,Marker marker) {
-   // RDCMan 3.12: 0..4 are connection states, 5 group, 6 smartgroup,
-   // 7 default. Preserve indexes, keys and all non-folder images.
+   // Replace only the plain group and smart group folders. Their indexes come
+   // from RDCMan's own ImageConstants enum: 3.12 used Group=5, SmartGroup=6;
+   // 3.23 inserted GroupConnecting=6, so SmartGroup=7. Preserve indexes,
+   // keys and all other images (connection states, loading, file).
    if(marker.OriginalImages==null && tree.ImageList!=null)marker.OriginalImages=tree.ImageList;
-   if(marker.OriginalImages==null || marker.OriginalImages.Images.Count<8)return;
+   int group,smart;
+   if(marker.OriginalImages==null || !FolderImageIndexes(out group,out smart) || marker.OriginalImages.Images.Count<=Math.Max(group,smart))return;
    if(marker.ModernImages==null){
     var original=marker.OriginalImages;
     var modern=new ImageList{ColorDepth=ColorDepth.Depth32Bit,ImageSize=original.ImageSize,TransparentColor=original.TransparentColor};
     var copies=new List<Bitmap>();
     for(int i=0;i<original.Images.Count;i++){
-     var image=i==5 || i==6?FolderImage(original.ImageSize,i==6):new Bitmap(original.Images[i]);copies.Add(image);modern.Images.Add(original.Images.Keys[i],image);
+     var image=i==group || i==smart?FolderImage(original.ImageSize,i==smart):new Bitmap(original.Images[i]);copies.Add(image);modern.Images.Add(original.Images.Keys[i],image);
     }
     var handle=modern.Handle;foreach(var image in copies)image.Dispose();
     marker.ModernImages=modern;
    }
    if(tree.ImageList!=marker.ModernImages)tree.ImageList=marker.ModernImages;
+  }
+  static int groupImage=-2,smartGroupImage=-2; // -2: not looked up yet, -1: unavailable
+  internal static bool FolderImageIndexes(out int group,out int smart) {
+   if(groupImage==-2) {
+    groupImage=smartGroupImage=-1;
+    try {
+     var constants=typeof(RdcMan.IPlugin).Assembly.GetType("RdcMan.ImageConstants");
+     if(constants!=null && constants.IsEnum && Enum.IsDefined(constants,"Group") && Enum.IsDefined(constants,"SmartGroup")) {
+      groupImage=Convert.ToInt32(Enum.Parse(constants,"Group"));smartGroupImage=Convert.ToInt32(Enum.Parse(constants,"SmartGroup"));
+     }
+    } catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme: folder image indexes unavailable: "+ex.Message);groupImage=smartGroupImage=-1;}
+   }
+   group=groupImage;smart=smartGroupImage;
+   return group>=0 && smart>=0 && group!=smart;
   }
   static Bitmap FolderImage(Size size,bool smart) {
    var image=new Bitmap(size.Width,size.Height);

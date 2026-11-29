@@ -41,6 +41,15 @@ public static class PluginTest {
   int count=0;foreach(var info in list){var d=info.GetType().GetField("_delegate",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);if(d==null)return -1;var del=d.GetValue(info) as Delegate;if(del!=null && del.Target==target)count++;}
   return count;
  }
+ static bool SameImage(Image a,Image b){
+  using(var x=new Bitmap(a))using(var y=new Bitmap(b)){
+   // ImageList round-trips alter pixels slightly; compare the mean ARGB difference.
+   if(x.Size!=y.Size)return false;
+   long diff=0;
+   for(int i=0;i<x.Width;i++)for(int j=0;j<x.Height;j++){var p=x.GetPixel(i,j);var q=y.GetPixel(i,j);diff+=Math.Abs(p.A-q.A)+Math.Abs(p.R-q.R)+Math.Abs(p.G-q.G)+Math.Abs(p.B-q.B);}
+   return diff/(4.0*x.Width*x.Height)<8;
+  }
+ }
  static int LayeredAlpha(Form f){uint key,flags;byte alpha;return GetLayeredWindowAttributes(f.Handle,out key,out alpha,out flags) && (flags&2)!=0 ? alpha : 255;}
  static string root;
  static void Image(Form f,string name){using(var image=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(image,new Rectangle(0,0,f.Width,f.Height));image.Save(Path.Combine(root,name));}}
@@ -103,6 +112,13 @@ public static class PluginTest {
     Image(form,"plugin-dark.png");
     Assert(tree.ImageList!=originalImages && tree.ImageList.Images.Count==8 && tree.ImageList.Images.Keys[5]=="state5","Folder image list copied with stable indexes and keys");
     using(var before=new Bitmap(originalImages.Images[0]))using(var after=new Bitmap(tree.ImageList.Images[0]))Assert(before.GetPixel(8,8)==after.GetPixel(8,8),"Server state image preserved");
+    // Indexes come from RDCMan's own ImageConstants (3.23: Group=5, GroupConnecting=6, SmartGroup=7).
+    var constants=typeof(IPlugin).Assembly.GetType("RdcMan.ImageConstants",true);
+    int groupIndex=Convert.ToInt32(Enum.Parse(constants,"Group")),smartIndex=Convert.ToInt32(Enum.Parse(constants,"SmartGroup"));
+    for(int i=0;i<originalImages.Images.Count;i++){
+     bool folder=i==groupIndex || i==smartIndex;
+     Assert(SameImage(originalImages.Images[i],tree.ImageList.Images[i])!=folder,"Image "+i+(folder?" replaced by modern folder":" left unchanged")+" (group="+groupIndex+", smart="+smartIndex+")");
+    }
     Assert(comment.Multiline && comment.ScrollBars==ScrollBars.Vertical && comment.BackColor==Theme.Panel,"Multiline scrollbar and content retained in dark mode");
     plugin.SetMode(ThemeMode.Light);Application.DoEvents();
     Assert(!Theme.DarkEnabled,"Light flag");Assert(form.BackColor==originalBack&&form.ForeColor==originalFore,"Form restoration");Assert(tree.BackColor==Color.White&&tree.ForeColor==Color.Black,"Tree restoration");Assert(button.FlatStyle==buttonFlat&&button.UseVisualStyleBackColor==visual,"Button style restoration");Assert(combo.DrawMode==comboMode,"Combo mode restoration");Assert(tabs.DrawMode==tabMode,"Tab mode restoration");Assert(list.OwnerDraw==listOwner,"List ownerdraw restoration");Assert(group.FlatStyle==groupFlat,"Group style restoration");Assert(ReferenceEquals(form.MainMenuStrip.Renderer,renderer),"Menu renderer restoration");Assert(text.ForeColor.ToArgb()==originalFore.ToArgb(),"Inherited foreground restored");Assert(late.ForeColor.ToArgb()==originalFore.ToArgb(),"Late inherited foreground restored");
