@@ -6,6 +6,7 @@
 - Fixed: an exception in the plugin's message filter is logged instead of escaping into RDCMan's message loop.
 - Fixed: a dialog no longer blinks when the mouse is pressed on OK and released outside it, or when Enter closes an open drop-down list.
 - Changed: the DLL carries its version (assembly version 0.2.3.0, informational version 0.2.3-n23). Explorer's file properties still show none, because the build adds no Win32 version resource.
+- Tests: cover the changes above; the result line lists what is checked and whether RDCMan's server image mapping could be read. Removed an unused helper.
 
 ## 0.2.2-n23 — 2026-11-29
 

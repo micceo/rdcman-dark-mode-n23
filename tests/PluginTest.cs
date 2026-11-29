@@ -235,6 +235,7 @@ public static class PluginTest {
      var realServerOf=serverOfField.GetValue(null);var realImage=(Func<int,bool,int>)imageField.GetValue(null);
      int real3=realImage(3,true),real4=realImage(4,false),real1=realImage(1,true),realGroup=realImage(groupIndex,true);
      Assert(real3==3 || (real3==4 && real4==3 && real1==2 && realGroup==groupIndex),"RDCMan's TranslateImage mapping, when available, maps Connected<->ConnectedSelected and leaves groups alone ("+real3+","+real4+","+real1+","+realGroup+")");
+     serverImageMapping=real3==4?"read from RDCMan's TranslateImage":"unavailable in the test host, checked with a synthetic mapping only";
      serverOfField.SetValue(null,new Func<TreeNode,object>(n=>n.Tag));
      imageField.SetValue(null,new Func<int,bool,int>((i,selected)=>selected?(i==3?4:i==1?2:i):(i==4?3:i==2?1:i)));
      try {
@@ -260,12 +261,12 @@ public static class PluginTest {
     int subscribed=PreferenceSubscriptions(plugin);Assert(subscribed==1 || subscribed<0,"Exactly one UserPreferenceChanged subscription after PreLoad+PostLoad ("+subscribed+")");
     plugin.Shutdown();Assert(PreferenceSubscriptions(plugin)<=0,"Shutdown unsubscribes from UserPreferenceChanged");
     Assert(form.BackColor==originalBack,"Shutdown restores original colors");Assert(!form.MainMenuStrip.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Appearance"),"Shutdown removes own menu");
-    File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"PASS: MEF DirectoryCatalog Plugin.*.dll discovery and IPlugin export; plugin lifecycle; dark/light/system selection; original palette reset compensation; late controls and dialogs; dynamic submenus; AxHost exclusion; original colors, inherited values, renderer, FlatStyle, DrawMode and OwnerDraw restored; repeated toggles; setting XML roundtrip; shutdown. Synthetic host only; RDCMan Main and connection code were not executed.");
+    File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"PASS: MEF DirectoryCatalog Plugin.*.dll discovery and IPlugin export; plugin lifecycle; dark/light/system selection; original palette reset compensation; late controls and dialogs; dynamic submenus; AxHost exclusion; original colors, inherited values, renderer, FlatStyle, DrawMode and OwnerDraw restored; repeated toggles; setting XML roundtrip; shutdown; plugin version; RDCMan 3.23 dialogs: TabbedSettingsDialog reveal, TabControl not scaled twice; confirmation batch: non-zero alpha, OK button stays hit-testable, no batch for Enter on other buttons or in an open drop-down list or for a mouse release outside OK, message filter exceptions contained; folder images at RDCMan's ImageConstants indexes; tracked list pruned; one UserPreferenceChanged subscription; selected server images on all its nodes (server image mapping "+serverImageMapping+"). Synthetic host only; RDCMan Main and connection code were not executed.");
    }
   }catch(Exception ex){File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"FAIL: "+ex);Environment.ExitCode=1;}
  }
  static Message message=Message.Create(IntPtr.Zero,0,IntPtr.Zero,IntPtr.Zero);
- static ref Message refMessage(){return ref message;}
+ static string serverImageMapping="not checked";
 }
 
 
