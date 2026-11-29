@@ -67,6 +67,8 @@ public static class PluginTest {
    Func<string,string> menuFor=name=>(string)uiText.ReturnType.GetField("Menu").GetValue(uiText.Invoke(null,new object[]{new System.Globalization.CultureInfo(name)}));
    Assert(menuFor("de-DE")=="Darstellung" && menuFor("de-AT")=="Darstellung","German UI culture gets German texts");
    Assert(menuFor("en-US")=="Appearance" && menuFor("sv-SE")=="Appearance","Other UI cultures get English texts");
+   var pluginAssembly=typeof(ThemePlugin).Assembly;var informational=(System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(pluginAssembly,typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+   Assert(pluginAssembly.GetName().Version>new Version(0,0,0,0) && informational!=null && informational.InformationalVersion.EndsWith("-n23"),"Plugin DLL carries its version");
    using(var first=new Form()){
     var back=first.BackColor;
     var saved=new XmlDocument();saved.LoadXml("<settings><plugin path='Plugin.RDCManTheme'><theme mode='Dark'/></plugin></settings>");

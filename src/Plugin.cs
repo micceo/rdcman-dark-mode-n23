@@ -8,6 +8,12 @@ using System.Runtime.CompilerServices;
 using Microsoft.Win32;
 using RdcMan;
 using RDCMan.Nodes;
+// Shows which build is installed: [Reflection.AssemblyName]::GetAssemblyName(path).Version
+// or the informational version. The build script adds no Win32 version resource,
+// so Explorer's file properties stay empty.
+[assembly: System.Reflection.AssemblyVersion("0.2.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.2.3.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.2.3-n23")]
 namespace RdcManTheme {
  public enum ThemeMode { Light,Dark,System }
  // User-visible texts: English by default, German for a German UI culture.
