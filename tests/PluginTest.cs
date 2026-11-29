@@ -244,16 +244,26 @@ public static class PluginTest {
        object hv=new object(),h=new object();
        Func<TreeNode,string,object,int,TreeNode> add=(parent,name,server,image)=>{var n=parent.Nodes.Add(name);n.Tag=server;n.ImageIndex=image;n.SelectedImageIndex=image==3?4:image==1?2:image;return n;};
        var connected=servers.Nodes.Add("Connected");var smart=servers.Nodes.Add("home.n23");
-       var hvConnected=add(connected,"hv",hv,3);var hConnected=add(connected,"h",h,3);var hvSmart=add(smart,"hv",hv,3);var hSmart=add(smart,"h",h,3);var other=add(smart,"other",new object(),0);
+       var hvConnected=add(connected,"hv.home.n23 with a long label",hv,3);var hConnected=add(connected,"h",h,3);var hvSmart=add(smart,"hv",hv,3);var hSmart=add(smart,"h",h,3);var other=add(smart,"other",new object(),0);
+       var ownFont=new Font(servers.Font,FontStyle.Italic);other.NodeFont=ownFont;
+       servers.ExpandAll();Application.DoEvents();
        Action<bool> refresh=clear=>show.Invoke(null,new object[]{servers,clear});
+       Func<TreeNode,bool> bold=n=>n.NodeFont!=null && n.NodeFont.Bold;
+       int plainWidth=hvConnected.Bounds.Width;
        servers.SelectedNode=hvConnected;refresh(false);
        Assert(hvConnected.ImageIndex==4 && hvSmart.ImageIndex==4 && hConnected.ImageIndex==3 && hSmart.ImageIndex==3 && other.ImageIndex==0,"All nodes of the selected server show the selected image, other servers keep theirs");
+       Assert(bold(hvConnected) && bold(hvSmart) && hConnected.NodeFont==null && hSmart.NodeFont==null && other.NodeFont==ownFont,"All nodes of the selected server are bold; other nodes and fonts set by others are left alone");
+       using(var boldMeasure=new Font(servers.Font,FontStyle.Bold)){
+        int grow=TextRenderer.MeasureText(hvConnected.Text,boldMeasure).Width-TextRenderer.MeasureText(hvConnected.Text,servers.Font).Width;
+        Assert(grow>0 && hvConnected.Bounds.Width>=plainWidth+grow-1,"Bold label is measured again and not clipped (plain "+plainWidth+", bold "+hvConnected.Bounds.Width+", needs +"+grow+")");
+       }
        hSmart.ImageIndex=1;servers.SelectedNode=hSmart;refresh(false);
        Assert(hvConnected.ImageIndex==3 && hvSmart.ImageIndex==3 && hConnected.ImageIndex==4 && hSmart.ImageIndex==2,"Moving the selection restores the previous server and follows each node's own state");
+       Assert(hvConnected.NodeFont==null && hvSmart.NodeFont==null && bold(hConnected) && bold(hSmart) && hvConnected.Bounds.Width<=plainWidth+1,"Moving the selection moves the bold labels and the old label shrinks back");
        servers.SelectedNode=smart;refresh(false);
-       Assert(hConnected.ImageIndex==3 && hSmart.ImageIndex==1 && hvSmart.ImageIndex==3,"Selecting a group shows no selected server images");
+       Assert(hConnected.ImageIndex==3 && hSmart.ImageIndex==1 && hvSmart.ImageIndex==3 && hConnected.NodeFont==null && hSmart.NodeFont==null,"Selecting a group shows no selected server images or bold labels");
        servers.SelectedNode=hvSmart;refresh(false);refresh(true);
-       Assert(hvConnected.ImageIndex==3 && hvSmart.ImageIndex==3,"Clearing (shutdown) restores the plain images");
+       Assert(hvConnected.ImageIndex==3 && hvSmart.ImageIndex==3 && hvConnected.NodeFont==null && hvSmart.NodeFont==null && other.NodeFont==ownFont,"Clearing (shutdown) restores the plain images and fonts");
        form.Controls.Remove(servers);
       }
      } finally {serverOfField.SetValue(null,realServerOf);imageField.SetValue(null,realImage);}
@@ -261,7 +271,7 @@ public static class PluginTest {
     int subscribed=PreferenceSubscriptions(plugin);Assert(subscribed==1 || subscribed<0,"Exactly one UserPreferenceChanged subscription after PreLoad+PostLoad ("+subscribed+")");
     plugin.Shutdown();Assert(PreferenceSubscriptions(plugin)<=0,"Shutdown unsubscribes from UserPreferenceChanged");
     Assert(form.BackColor==originalBack,"Shutdown restores original colors");Assert(!form.MainMenuStrip.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Appearance"),"Shutdown removes own menu");
-    File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"PASS: MEF DirectoryCatalog Plugin.*.dll discovery and IPlugin export; plugin lifecycle; dark/light/system selection; original palette reset compensation; late controls and dialogs; dynamic submenus; AxHost exclusion; original colors, inherited values, renderer, FlatStyle, DrawMode and OwnerDraw restored; repeated toggles; setting XML roundtrip; shutdown; plugin version; RDCMan 3.23 dialogs: TabbedSettingsDialog reveal, TabControl not scaled twice; confirmation batch: non-zero alpha, OK button stays hit-testable, no batch for Enter on other buttons or in an open drop-down list or for a mouse release outside OK, message filter exceptions contained; folder images at RDCMan's ImageConstants indexes; tracked list pruned; one UserPreferenceChanged subscription; selected server images on all its nodes (server image mapping "+serverImageMapping+"). Synthetic host only; RDCMan Main and connection code were not executed.");
+    File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"PASS: MEF DirectoryCatalog Plugin.*.dll discovery and IPlugin export; plugin lifecycle; dark/light/system selection; original palette reset compensation; late controls and dialogs; dynamic submenus; AxHost exclusion; original colors, inherited values, renderer, FlatStyle, DrawMode and OwnerDraw restored; repeated toggles; setting XML roundtrip; shutdown; plugin version; RDCMan 3.23 dialogs: TabbedSettingsDialog reveal, TabControl not scaled twice; confirmation batch: non-zero alpha, OK button stays hit-testable, no batch for Enter on other buttons or in an open drop-down list or for a mouse release outside OK, message filter exceptions contained; folder images at RDCMan's ImageConstants indexes; tracked list pruned; one UserPreferenceChanged subscription; selected server images and bold labels on all its nodes, bold labels not clipped (server image mapping "+serverImageMapping+"). Synthetic host only; RDCMan Main and connection code were not executed.");
    }
   }catch(Exception ex){File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"FAIL: "+ex);Environment.ExitCode=1;}
  }

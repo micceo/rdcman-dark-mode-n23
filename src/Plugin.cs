@@ -11,9 +11,9 @@ using RDCMan.Nodes;
 // Shows which build is installed: [Reflection.AssemblyName]::GetAssemblyName(path).Version
 // or the informational version. The build script adds no Win32 version resource,
 // so Explorer's file properties stay empty.
-[assembly: System.Reflection.AssemblyVersion("0.2.3.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.2.3.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.2.3-n23")]
+[assembly: System.Reflection.AssemblyVersion("0.2.4.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.2.4.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.2.4-n23")]
 namespace RdcManTheme {
  public enum ThemeMode { Light,Dark,System }
  // User-visible texts: English by default, German for a German UI culture.
@@ -117,13 +117,31 @@ namespace RdcManTheme {
    var map=serverImages[selected?1:0];
    return image>=0 && image<map.Length?map[image]:image;
   }
+  // The same nodes get a bold label. RDCMan sets no NodeFont on its tree, so
+  // only fonts created here are replaced or removed. They are not disposed:
+  // a node may still hold an older one until the next refresh, and a new one
+  // is made only when the tree font changes (e.g. a DPI change).
+  static System.Drawing.Font boldBase,boldFont;
+  static readonly HashSet<System.Drawing.Font> boldFonts=new HashSet<System.Drawing.Font>();
+  static System.Drawing.Font BoldFont(TreeView tree) {
+   if(boldFont==null || !ReferenceEquals(boldBase,tree.Font)){boldBase=tree.Font;boldFont=new System.Drawing.Font(tree.Font,System.Drawing.FontStyle.Bold);boldFonts.Add(boldFont);}
+   return boldFont;
+  }
   internal static void ShowSelectedServer(TreeView tree,bool clear) {
    if(tree==null || tree.IsDisposed)return;
    var target=clear || tree.SelectedNode==null?null:ServerOf(tree.SelectedNode);
    var pending=new Stack<TreeNode>();foreach(TreeNode node in tree.Nodes)pending.Push(node);
    while(pending.Count>0) {
     var node=pending.Pop();var server=ServerOf(node);
-    if(server!=null){int index=node.ImageIndex,wanted=ServerImage(index,target!=null && server==target);if(wanted!=index)node.ImageIndex=wanted;}
+    if(server!=null) {
+     bool selected=target!=null && server==target;
+     int index=node.ImageIndex,wanted=ServerImage(index,selected);if(wanted!=index)node.ImageIndex=wanted;
+     var font=selected?BoldFont(tree):null;var current=node.NodeFont;
+     // NodeFont only invalidates; the native label width is still measured
+     // for the old font and bold text would be clipped. Setting Text again
+     // sends TVM_SETITEM, which measures the label again.
+     if(selected?current!=font:current!=null && boldFonts.Contains(current)){node.NodeFont=font;node.Text=node.Text;}
+    }
     foreach(TreeNode child in node.Nodes)pending.Push(child);
    }
   }

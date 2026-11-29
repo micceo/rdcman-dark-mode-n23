@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4-n23 — 2026-11-29
+
+- Changed: every node of the selected server has a bold label, together with the selected image. The label width is measured again so the bold text is not clipped. Fonts set by others are left alone, and the plain labels are restored on shutdown.
+
 ## 0.2.3-n23 — 2026-11-29
 
 - Changed: every node of the selected server shows RDCMan's "selected" image (green when connected), not only the selected node. Before, the same server in a smart group or in Connected stayed blue. The images are updated when the selection or a connection state changes, and restored on shutdown; sorting by status is unaffected.
