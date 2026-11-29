@@ -14,7 +14,6 @@ namespace RdcManTheme {
  public sealed class ThemePlugin : IPlugin,IMessageFilter {
   IPluginContext context;
   ToolStripMenuItem menu,light,dark,system;
-  Timer timer;
   ThemeMode mode=ThemeMode.Dark;
   bool forget,started,stopped,observing;
   IntPtr dialogHook;
@@ -80,7 +79,7 @@ namespace RdcManTheme {
    }
    if(observing)return;
    Application.AddMessageFilter(this);Application.Idle+=Idle;
-   timer=new Timer{Interval=500};timer.Tick+=Tick;timer.Start();
+   SystemEvents.UserPreferenceChanged+=PreferenceChanged;
    observing=true;
   }
   IntPtr BeforeDialogActivation(int code,IntPtr window,IntPtr data) {
@@ -180,10 +179,18 @@ namespace RdcManTheme {
    try { var value=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",null);return value is int i && i==0; }
    catch(System.Security.SecurityException){return false;}catch(UnauthorizedAccessException){return false;}catch(System.IO.IOException){return false;}
   }
-  void Tick(object sender,EventArgs e) {
-   if(stopped)return;
-   if(mode==ThemeMode.System){bool useDark=WindowsThemeReader();if(useDark!=Theme.DarkEnabled)Theme.SetDark(useDark);}
-   ObserveForms();
+  // Windows broadcasts WM_SETTINGCHANGE ("ImmersiveColorSet") when the app
+  // color mode changes; SystemEvents raises UserPreferenceChanged for it.
+  // This replaces polling the registry every 500 ms.
+  void PreferenceChanged(object sender,UserPreferenceChangedEventArgs e) {
+   var ui=context==null?null:context.MainForm as Control;
+   if(ui!=null && !ui.IsDisposed && ui.IsHandleCreated && ui.InvokeRequired){ui.BeginInvoke(new Action(RefreshSystemTheme));return;}
+   RefreshSystemTheme();
+  }
+  void RefreshSystemTheme() {
+   if(stopped || mode!=ThemeMode.System)return;
+   bool useDark=WindowsThemeReader();
+   if(useDark!=Theme.DarkEnabled){Theme.SetDark(useDark);ObserveForms();}
   }
   void Idle(object sender,EventArgs e) {if(!stopped)ObserveForms();}
   void ObserveForms() {
@@ -219,7 +226,8 @@ namespace RdcManTheme {
   public void Shutdown() {
    if(stopped)return;stopped=true;
    if(dialogHook!=IntPtr.Zero){UnhookWindowsHookEx(dialogHook);dialogHook=IntPtr.Zero;}
-   if(timer!=null){timer.Stop();timer.Dispose();}
+   // SystemEvents is static; unsubscribe so it does not keep the plugin alive.
+   if(observing)SystemEvents.UserPreferenceChanged-=PreferenceChanged;
    Application.Idle-=Idle;Application.RemoveMessageFilter(this);
    Theme.SetDark(false);
    if(menu!=null){if(menu.Owner!=null)menu.Owner.Items.Remove(menu);menu.Dispose();}

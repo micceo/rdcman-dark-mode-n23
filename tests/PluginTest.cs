@@ -30,6 +30,17 @@ public static class PluginTest {
  static void Assert(bool value,string msg){if(!value)throw new Exception(msg);}
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr window,out uint key,out byte alpha,out uint flags);
  // Alpha actually applied by Windows (255 when the window is not layered).
+ // Counts the plugin's handlers in SystemEvents' private handler table; -1 if
+ // the framework internals differ (the check is then skipped, not failed).
+ static int PreferenceSubscriptions(object target){
+  const System.Reflection.BindingFlags S=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic;
+  var key=typeof(Microsoft.Win32.SystemEvents).GetField("s_onUserPreferenceChangedEvent",S);var table=typeof(Microsoft.Win32.SystemEvents).GetField("s_handlers",S);
+  if(key==null || table==null)return -1;
+  var handlers=table.GetValue(null) as System.Collections.IDictionary;if(handlers==null)return 0;
+  var list=handlers[key.GetValue(null)] as System.Collections.IEnumerable;if(list==null)return 0;
+  int count=0;foreach(var info in list){var d=info.GetType().GetField("_delegate",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);if(d==null)return -1;var del=d.GetValue(info) as Delegate;if(del!=null && del.Target==target)count++;}
+  return count;
+ }
  static int LayeredAlpha(Form f){uint key,flags;byte alpha;return GetLayeredWindowAttributes(f.Handle,out key,out alpha,out flags) && (flags&2)!=0 ? alpha : 255;}
  static string root;
  static void Image(Form f,string name){using(var image=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(image,new Rectangle(0,0,f.Width,f.Height));image.Save(Path.Combine(root,name));}}
@@ -103,8 +114,8 @@ public static class PluginTest {
     plugin.SetMode(ThemeMode.Dark);Application.DoEvents();Assert(tabs.Bounds==tabBounds,"TabControl keeps its bounds when switched to dark after its handle exists");plugin.SetMode(ThemeMode.Light);
     var reader=typeof(ThemePlugin).GetField("WindowsThemeReader",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic);var actualReader=reader.GetValue(null);
     reader.SetValue(null,new Func<bool>(()=>false));plugin.SetMode(ThemeMode.System);Assert(!Theme.DarkEnabled,"System light selection");
-    reader.SetValue(null,new Func<bool>(()=>true));typeof(ThemePlugin).GetMethod("Tick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(plugin,new object[]{null,EventArgs.Empty});Assert(Theme.DarkEnabled,"Live system dark change");
-    reader.SetValue(null,new Func<bool>(()=>false));typeof(ThemePlugin).GetMethod("Tick",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(plugin,new object[]{null,EventArgs.Empty});Assert(!Theme.DarkEnabled,"Live system light change");reader.SetValue(null,actualReader);
+    reader.SetValue(null,new Func<bool>(()=>true));typeof(ThemePlugin).GetMethod("PreferenceChanged",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(plugin,new object[]{null,new Microsoft.Win32.UserPreferenceChangedEventArgs(Microsoft.Win32.UserPreferenceCategory.General)});Assert(Theme.DarkEnabled,"Live system dark change via UserPreferenceChanged");
+    reader.SetValue(null,new Func<bool>(()=>false));typeof(ThemePlugin).GetMethod("RefreshSystemTheme",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(plugin,null);Assert(!Theme.DarkEnabled,"Live system light change");reader.SetValue(null,actualReader);
     var doc=new XmlDocument();var wrapper=doc.CreateElement("plugin");wrapper.AppendChild(doc.ImportNode(plugin.SaveSettings(),true));var next=new ThemePlugin();next.PreLoad(context,wrapper);Assert(next.Mode==ThemeMode.System,"Settings roundtrip");next.Shutdown();
     Assert(!plugin.PreFilterMessage(ref message),"Filter does not consume input");
     plugin.SetMode(ThemeMode.Dark);
@@ -169,7 +180,9 @@ public static class PluginTest {
      Assert(scaledTabs.DrawMode==TabDrawMode.OwnerDrawFixed && scaledTabs.Size==shownSize,"Dark TabControl is not scaled twice when the dialog re-runs auto-scaling (size "+shownSize+" -> "+scaledTabs.Size+", dpi "+scaled.DeviceDpi+")");
      scaled.Close();
     }
-    plugin.Shutdown();Assert(form.BackColor==originalBack,"Shutdown restores original colors");Assert(!form.MainMenuStrip.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Darstellung"),"Shutdown removes own menu");
+    int subscribed=PreferenceSubscriptions(plugin);Assert(subscribed==1 || subscribed<0,"Exactly one UserPreferenceChanged subscription after PreLoad+PostLoad ("+subscribed+")");
+    plugin.Shutdown();Assert(PreferenceSubscriptions(plugin)<=0,"Shutdown unsubscribes from UserPreferenceChanged");
+    Assert(form.BackColor==originalBack,"Shutdown restores original colors");Assert(!form.MainMenuStrip.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Darstellung"),"Shutdown removes own menu");
     File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"PASS: MEF DirectoryCatalog Plugin.*.dll discovery and IPlugin export; plugin lifecycle; dark/light/system selection; original palette reset compensation; late controls and dialogs; dynamic submenus; AxHost exclusion; original colors, inherited values, renderer, FlatStyle, DrawMode and OwnerDraw restored; repeated toggles; setting XML roundtrip; shutdown. Synthetic host only; RDCMan Main and connection code were not executed.");
    }
   }catch(Exception ex){File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"FAIL: "+ex);Environment.ExitCode=1;}
