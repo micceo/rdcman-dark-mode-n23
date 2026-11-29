@@ -132,7 +132,11 @@ namespace RdcManTheme {
   void BatchConfirmation(Form dialog) {
    double opacity=dialog.Opacity;
    var windows=new List<Control>();
-   Action<Control> collect=null;collect=c=>{if(!(c is Form) && c.IsHandleCreated && c.Visible)windows.Add(c);foreach(Control child in c.Controls)collect(child);};collect(dialog);
+   // WM_SETREDRAW FALSE clears WS_VISIBLE, and WindowFromPoint skips windows
+   // that are not visible. Keep the accept button and its parents redrawing so
+   // Button.OnMouseUp still finds the button under the pointer and raises Click.
+   var hitPath=new HashSet<Control>();for(var c=AcceptButtonOf(dialog);c!=null && c!=dialog;c=c.Parent)hitPath.Add(c);
+   Action<Control> collect=null;collect=c=>{if(!(c is Form) && c.IsHandleCreated && c.Visible && !hitPath.Contains(c))windows.Add(c);foreach(Control child in c.Controls)collect(child);};collect(dialog);
    confirmingDialogs.Add(dialog);
    // Validation can switch/resize native tabs and paint synchronously even
    // with child redraw disabled. Keep the closing dialog visually hidden

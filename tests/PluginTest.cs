@@ -41,6 +41,7 @@ public static class PluginTest {
   int count=0;foreach(var info in list){var d=info.GetType().GetField("_delegate",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);if(d==null)return -1;var del=d.GetValue(info) as Delegate;if(del!=null && del.Target==target)count++;}
   return count;
  }
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
  static bool SameImage(Image a,Image b){
   using(var x=new Bitmap(a))using(var y=new Bitmap(b)){
    // ImageList round-trips alter pixels slightly; compare the mean ARGB difference.
@@ -184,6 +185,8 @@ public static class PluginTest {
      var click=Message.Create(confirmation.Confirm.Handle,0x202,IntPtr.Zero,IntPtr.Zero);
      Assert(!plugin.PreFilterMessage(ref click) && batches.Contains(confirmation),"Mouse release starts confirmation batch without BN_CLICKED and remains deliverable");
      Assert(LayeredAlpha(confirmation)>=1,"Mouse release keeps the dialog hit-testable so Button.OnMouseUp raises Click");
+     Assert(IsWindowVisible(confirmation.Confirm.Handle),"Accept button keeps WS_VISIBLE (no WM_SETREDRAW FALSE) so WindowFromPoint still finds it");
+     Assert(!IsWindowVisible(other.Handle),"Other controls are still frozen during the confirmation batch");
      Application.DoEvents();Assert(!batches.Contains(confirmation),"Mouse confirmation batch is released");
      var enterOther=Message.Create(other.Handle,0x100,new IntPtr((int)Keys.Enter),IntPtr.Zero);
      Assert(!plugin.PreFilterMessage(ref enterOther) && !batches.Contains(confirmation),"Enter on another focused button does not start a confirmation batch");

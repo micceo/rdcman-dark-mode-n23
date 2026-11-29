@@ -4,7 +4,7 @@
 
 Fork of kulmi84/rdcman-dark-mode for RDCMan 3.23 (.NET 10). Changes made with the help of Claude.
 
-- Fixed: in dark mode, clicking OK in Options and Default connection settings flashed the dialog without closing it. The dialog is now kept at alpha 1/255 instead of 0 while it is being confirmed, so the mouse release still hits the OK button.
+- Fixed: in dark mode, clicking OK in Options and Default connection settings flashed the dialog without closing it. WinForms only raises `Click` when `WindowFromPoint` still finds the button on mouse release, and two things hid it: `Opacity=0` (alpha 0 is skipped by hit testing) and `WM_SETREDRAW FALSE` on the button (it clears `WS_VISIBLE`). The dialog is now kept at alpha 1/255, and the OK button and its parents keep redrawing during confirmation.
 - Fixed: OK and Cancel were hidden in the smart group dialog in dark mode at display scaling above 100 %. Switching the TabControl to owner draw no longer makes RDCMan's later auto-scaling grow the TabControl over the buttons.
 - Fixed: System mode treated a missing `AppsUseLightTheme` registry value as dark; it is now light.
 - Fixed: a failing dialog hook (`SetWindowsHookEx`) no longer throws out of `PreLoad`; it is logged and theming continues without it.

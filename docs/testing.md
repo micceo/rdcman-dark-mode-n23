@@ -15,13 +15,14 @@ Status: 2026-11-29.
 RDCMan's dialog classes were inspected read-only through .NET reflection and IL decoding; no decompiler was installed. Findings:
 
 - Options (`GlobalOptionsDialog`), Default connection settings (`DefaultGroupPropertiesDialog`) and the smart group dialog (`SmartGroupPropertiesDialog`) all derive from `TabbedSettingsDialog : RdcDialog : Form`. `RdcDialog._acceptButton` still exists. OK and Cancel are placed below the TabControl, directly on the dialog.
-- OK did not close dialogs on mouse click: `Button.OnMouseUp` (identical in .NET 8 and 10) raises `Click` only when `WindowFromPoint` returns the button. The confirmation batch set `Opacity=0` before the button handled the mouse release, and a layered window with alpha 0 is skipped by hit testing (measured). Alpha 1/255 is still hit-testable.
+- OK did not close dialogs on mouse click: `Button.OnMouseUp` (identical in .NET 8 and 10) raises `Click` only when `WindowFromPoint` returns the button. The confirmation batch ran before the button handled the mouse release and hid the button from hit testing in two ways (both measured): `Opacity=0` (a layered window with alpha 0 is skipped; alpha 1/255 is not) and `WM_SETREDRAW FALSE` sent to the button itself, which clears `WS_VISIBLE`. The first 0.2.2-n23 build fixed only the opacity and still failed in real RDCMan.
+- Verified end to end: RDCMan's own `TabbedSettingsDialog` with its real OK handling, on screen at alpha 1/255, with a mouse click posted to the OK button. Before the fix the dark dialog stayed open and `Click` never fired; after it, the dialog closes with `DialogResult.OK` in light and dark mode.
 - OK/Cancel hidden in the smart group dialog: switching `TabControl.DrawMode` recreates the handle and marks the TabControl's size as requiring scaling. The smart group page re-runs auto-scaling after the dialog is shown, so at 120 DPI the TabControl grew from 650×438 to 812×548 and covered the buttons. Reproduced by opening RDCMan's real `SmartGroupPropertiesDialog` off-screen in light and dark mode.
 - Server tree images in 3.23: 0–4 connection states, 5 Group, 6 GroupConnecting, 7 SmartGroup, 8 File (`RdcMan.ImageConstants`). In 3.12, 6 was SmartGroup.
 
 ### Automated checks added
 
-- The confirming dialog keeps a non-zero layered alpha, both for validation and for mouse release.
+- The confirming dialog keeps a non-zero layered alpha, both for validation and for mouse release, and the OK button stays visible to Windows (`IsWindowVisible`) while other controls are frozen.
 - A dark TabControl keeps its size when its dialog re-runs auto-scaling (fails without the fix at 120 DPI).
 - Disposed controls are removed from the tracking list.
 - The `_acceptButton` lookup is cached per type, including types without the field.
