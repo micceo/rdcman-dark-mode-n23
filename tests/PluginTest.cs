@@ -54,6 +54,20 @@ public static class PluginTest {
  static int LayeredAlpha(Form f){uint key,flags;byte alpha;return GetLayeredWindowAttributes(f.Handle,out key,out alpha,out flags) && (flags&2)!=0 ? alpha : 255;}
  static string root;
  static void Image(Form f,string name){using(var image=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(image,new Rectangle(0,0,f.Width,f.Height));image.Save(Path.Combine(root,name));}}
+ [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindow(string className,string title);
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EndDialog(IntPtr dialog,IntPtr result);
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window,int message,IntPtr wParam,IntPtr lParam);
+ // Shows RDCMan's Yes/No MessageBox. A box still open after 400 ms was shown
+ // to the user: record that and answer No, so the test never waits for input.
+ static bool questionShown;
+ static DialogResult Ask(Form owner,string text){
+  questionShown=false;
+  using(var timer=new Timer{Interval=400}){
+   timer.Tick+=(s,e)=>{var box=FindWindow("#32770","RDCMan");if(box!=IntPtr.Zero){questionShown=IsWindowVisible(box);EndDialog(box,new IntPtr(7));}};
+   timer.Start();
+   try{return MessageBox.Show(owner,text,"RDCMan",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button1);}finally{timer.Stop();}
+  }
+ }
  [STAThread]public static void Main(){
   root=AppContext.BaseDirectory;
   try{
@@ -268,10 +282,40 @@ public static class PluginTest {
       }
      } finally {serverOfField.SetValue(null,realServerOf);imageField.SetValue(null,realImage);}
     }
+    {
+     // RDCMan's exit question: asked by default, answered Yes while Windows
+     // ends the session, and on every exit when turned off in the menu.
+     string question=ThemePlugin.ActiveConnectionsQuestion;
+     Assert(!plugin.SkipExitQuestion,"Exit question is asked by default");
+     Assert(Ask(form,question)==DialogResult.No && questionShown,"Normal exit shows the active connections question");
+     DialogResult duringEnd=DialogResult.None;bool shownDuringEnd=true;
+     FormClosingEventHandler closing=(s,e)=>{if(e.CloseReason==CloseReason.WindowsShutDown){duringEnd=Ask(form,question);shownDuringEnd=questionShown;e.Cancel=duringEnd!=DialogResult.Yes;}};
+     form.FormClosing+=closing;
+     var allowed=SendMessage(form.Handle,0x11,IntPtr.Zero,IntPtr.Zero);
+     form.FormClosing-=closing;
+     Assert(duringEnd==DialogResult.Yes && !shownDuringEnd && allowed!=IntPtr.Zero && !form.IsDisposed,"Session end answers the question with Yes before it is shown ("+duringEnd+", shown "+shownDuringEnd+", result "+allowed+")");
+     Assert(Ask(form,"Save changes?")==DialogResult.No && questionShown,"Session end leaves other questions alone");
+     SendMessage(form.Handle,0x16,IntPtr.Zero,IntPtr.Zero);
+     Assert(Ask(form,question)==DialogResult.No && questionShown,"Cancelled session end (WM_ENDSESSION FALSE) asks again");
+     var toggle=form.MainMenuStrip.Items.Cast<ToolStripItem>().OfType<ToolStripMenuItem>().Single(i=>i.Text=="Appearance").DropDownItems.OfType<ToolStripMenuItem>().Single(i=>i.Text=="Don't ask about active connections on exit");
+     Assert(!toggle.Checked,"Exit question menu item unchecked by default");
+     toggle.PerformClick();
+     Assert(plugin.SkipExitQuestion && toggle.Checked,"Menu item turns the exit question off");
+     Assert(Ask(form,question)==DialogResult.Yes && !questionShown,"Turned off: normal exit answers Yes without showing the question");
+     Assert(Ask(form,"Save changes?")==DialogResult.No && questionShown,"Turned off: other questions are still shown");
+     var saved=plugin.SaveSettings();
+     Assert(saved.Attributes["skipExitQuestion"]!=null && saved.Attributes["skipExitQuestion"].Value=="true","Exit question setting is saved");
+     var exitDoc=new XmlDocument();var exitWrapper=exitDoc.CreateElement("plugin");exitWrapper.AppendChild(exitDoc.ImportNode(saved,true));
+     plugin.SetSkipExitQuestion(false);plugin.PreLoad(context,exitWrapper);
+     Assert(plugin.SkipExitQuestion,"Exit question setting is read back at PreLoad");
+     toggle.PerformClick();
+     Assert(!plugin.SkipExitQuestion && !toggle.Checked && plugin.SaveSettings().Attributes["skipExitQuestion"]==null,"Menu item turns the exit question back on");
+     Assert(Ask(form,question)==DialogResult.No && questionShown,"Turned back on: normal exit asks again");
+    }
     int subscribed=PreferenceSubscriptions(plugin);Assert(subscribed==1 || subscribed<0,"Exactly one UserPreferenceChanged subscription after PreLoad+PostLoad ("+subscribed+")");
     plugin.Shutdown();Assert(PreferenceSubscriptions(plugin)<=0,"Shutdown unsubscribes from UserPreferenceChanged");
     Assert(form.BackColor==originalBack,"Shutdown restores original colors");Assert(!form.MainMenuStrip.Items.Cast<ToolStripItem>().Any(i=>i.Text=="Appearance"),"Shutdown removes own menu");
-    File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"PASS: MEF DirectoryCatalog Plugin.*.dll discovery and IPlugin export; plugin lifecycle; dark/light/system selection; original palette reset compensation; late controls and dialogs; dynamic submenus; AxHost exclusion; original colors, inherited values, renderer, FlatStyle, DrawMode and OwnerDraw restored; repeated toggles; setting XML roundtrip; shutdown; plugin version; RDCMan 3.23 dialogs: TabbedSettingsDialog reveal, TabControl not scaled twice; confirmation batch: non-zero alpha, OK button stays hit-testable, no batch for Enter on other buttons or in an open drop-down list or for a mouse release outside OK, message filter exceptions contained; folder images at RDCMan's ImageConstants indexes; tracked list pruned; one UserPreferenceChanged subscription; selected server images and bold labels on all its nodes, bold labels not clipped (server image mapping "+serverImageMapping+"). Synthetic host only; RDCMan Main and connection code were not executed.");
+    File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"PASS: MEF DirectoryCatalog Plugin.*.dll discovery and IPlugin export; plugin lifecycle; dark/light/system selection; original palette reset compensation; late controls and dialogs; dynamic submenus; AxHost exclusion; original colors, inherited values, renderer, FlatStyle, DrawMode and OwnerDraw restored; repeated toggles; setting XML roundtrip; shutdown; plugin version; RDCMan 3.23 dialogs: TabbedSettingsDialog reveal, TabControl not scaled twice; confirmation batch: non-zero alpha, OK button stays hit-testable, no batch for Enter on other buttons or in an open drop-down list or for a mouse release outside OK, message filter exceptions contained; folder images at RDCMan's ImageConstants indexes; tracked list pruned; one UserPreferenceChanged subscription; selected server images and bold labels on all its nodes, bold labels not clipped (server image mapping "+serverImageMapping+"); active connections exit question: asked by default, answered Yes before it is shown during a Windows session end and when turned off in the menu, other questions left alone, cancelled session end asks again, setting saved and read back. Synthetic host only; RDCMan Main and connection code were not executed.");
    }
   }catch(Exception ex){File.WriteAllText(Path.Combine(root,"plugin-test-result.txt"),"FAIL: "+ex);Environment.ExitCode=1;}
  }

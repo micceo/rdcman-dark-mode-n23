@@ -11,32 +11,40 @@ using RDCMan.Nodes;
 // Shows which build is installed: [Reflection.AssemblyName]::GetAssemblyName(path).Version
 // or the informational version. The build script adds no Win32 version resource,
 // so Explorer's file properties stay empty.
-[assembly: System.Reflection.AssemblyVersion("0.2.4.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.2.4.0")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.2.4-n23")]
+[assembly: System.Reflection.AssemblyVersion("0.2.5.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.2.5.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("0.2.5-n23")]
 namespace RdcManTheme {
  public enum ThemeMode { Light,Dark,System }
  // User-visible texts: English by default, German for a German UI culture.
  sealed class UiText {
-  public string Menu,Light,Dark,System,Disable,RemoveTitle,RemoveMessage;
+  public string Menu,Light,Dark,System,SkipExitQuestion,Disable,RemoveTitle,RemoveMessage;
   internal static UiText For(System.Globalization.CultureInfo culture) {
    if(culture!=null && culture.TwoLetterISOLanguageName=="de") return new UiText{
-    Menu="Darstellung",Light="Hell",Dark="Dunkel",System="Windows-Einstellung",Disable="Für Deinstallation deaktivieren",
+    Menu="Darstellung",Light="Hell",Dark="Dunkel",System="Windows-Einstellung",SkipExitQuestion="Beim Beenden nicht nach aktiven Verbindungen fragen",Disable="Für Deinstallation deaktivieren",
     RemoveTitle="Theme entfernen",RemoveMessage="RDCMan jetzt schließen, danach Plugin.RDCManTheme.dll aus dem Programmordner entfernen. Die Plugin-Einstellung wird beim regulären Beenden nicht mehr gespeichert."};
    return new UiText{
-    Menu="Appearance",Light="Light",Dark="Dark",System="Use Windows setting",Disable="Disable for uninstall",
+    Menu="Appearance",Light="Light",Dark="Dark",System="Use Windows setting",SkipExitQuestion="Don't ask about active connections on exit",Disable="Disable for uninstall",
     RemoveTitle="Remove theme",RemoveMessage="Close RDCMan now, then remove Plugin.RDCManTheme.dll from the program folder. The plugin setting will no longer be saved when RDCMan exits normally."};
   }
  }
  [Export(typeof(IPlugin))]
  public sealed class ThemePlugin : IPlugin,IMessageFilter {
   IPluginContext context;
-  ToolStripMenuItem menu,light,dark,system;
+  ToolStripMenuItem menu,light,dark,system,skipExit;
   ThemeMode mode=ThemeMode.Dark;
   bool forget,started,stopped,observing;
   IntPtr dialogHook;
   HookProc dialogCallback;
   bool preparingDialog;
+  // Set while Windows is ending the session (log off, restart, shut down).
+  bool endingSession;
+  // User setting: also answer the exit question when RDCMan is closed normally.
+  bool skipExitQuestion;
+  public bool SkipExitQuestion {get{return skipExitQuestion;}}
+  // RDCMan's MainForm.AnyActive asks this on every exit while servers are
+  // connected. During a Windows session end nobody may be there to answer.
+  public const string ActiveConnectionsQuestion="There are active connections. Are you sure?";
   readonly HashSet<Form> confirmingDialogs=new HashSet<Form>();
   // WinForms truncates Opacity*255 to a byte; 0.005 yields alpha 1 (invisible but hit-testable).
   internal const double ConfirmationOpacity=0.005;
@@ -51,6 +59,10 @@ namespace RdcManTheme {
   [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr window,IntPtr rectangle,IntPtr region,uint flags);
+  [DllImport("user32.dll")] static extern bool EndDialog(IntPtr dialog,IntPtr result);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int size);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window,System.Text.StringBuilder text,int size);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern uint GetDlgItemText(IntPtr dialog,int item,System.Text.StringBuilder text,int size);
   internal static Func<bool> WindowsThemeReader=WindowsDark;
   public ThemeMode Mode {get{return mode;}}
   // Optional startup-patched EXE calls this before exposing MainForm.
@@ -69,6 +81,7 @@ namespace RdcManTheme {
    var node=settings==null?null:settings.SelectSingleNode("theme");
    ThemeMode stored;
    if(node!=null && node.Attributes["mode"]!=null && Enum.TryParse(node.Attributes["mode"].Value,out stored) && Enum.IsDefined(typeof(ThemeMode),stored))mode=stored;
+   bool skip;skipExitQuestion=node!=null && node.Attributes["skipExitQuestion"]!=null && bool.TryParse(node.Attributes["skipExitQuestion"].Value,out skip) && skip;
    // PreLoad runs before RDCMan opens its saved server files. Apply the saved
    // mode here so file loading and newly added controls already use the theme.
    BeginObserving();SetMode(mode);
@@ -80,7 +93,8 @@ namespace RdcManTheme {
    light=new ToolStripMenuItem(text.Light,null,(s,e)=>SetMode(ThemeMode.Light));
    dark=new ToolStripMenuItem(text.Dark,null,(s,e)=>SetMode(ThemeMode.Dark));
    system=new ToolStripMenuItem(text.System,null,(s,e)=>SetMode(ThemeMode.System));
-   menu.DropDownItems.AddRange(new ToolStripItem[]{light,dark,system,new ToolStripSeparator(),new ToolStripMenuItem(text.Disable,null,DisableForRemoval)});
+   skipExit=new ToolStripMenuItem(text.SkipExitQuestion,null,(s,e)=>SetSkipExitQuestion(!skipExitQuestion)){Checked=skipExitQuestion};
+   menu.DropDownItems.AddRange(new ToolStripItem[]{light,dark,system,new ToolStripSeparator(),skipExit,new ToolStripSeparator(),new ToolStripMenuItem(text.Disable,null,DisableForRemoval)});
    context.MainForm.MainMenuStrip.Items.Add(menu);
    BeginObserving();
    ObserveForms();SetMode(mode);
@@ -187,6 +201,7 @@ namespace RdcManTheme {
    if(code>=0 && !stopped && !preparingDialog) {
     try {
      var message=Marshal.PtrToStructure<CWPSTRUCT>(data);
+     ObserveSessionEnd(message);
      if(message.Message==0x111 && message.LParam!=IntPtr.Zero && ((message.WParam.ToInt64()>>16)&0xffff)==0) {
       var dialog=Control.FromHandle(message.Window) as Form;
       if(dialog!=null && Theme.DarkEnabled && !confirmingDialogs.Contains(dialog)) {
@@ -203,6 +218,29 @@ namespace RdcManTheme {
     catch(Exception ex){System.Diagnostics.Trace.WriteLine("RDCMan theme dialog hook: "+ex);}
    }
    return CallNextHookEx(dialogHook,code,window,data);
+  }
+  // Windows asks every top-level window with WM_QUERYENDSESSION before it
+  // logs off, restarts or shuts down. WinForms handles that like WM_CLOSE, so
+  // RDCMan's exit question would stop the session end until someone answers.
+  // Answer it with Yes while the session is ending, and on a normal exit too
+  // when the user turned the question off in the menu.
+  void ObserveSessionEnd(CWPSTRUCT message) {
+   var main=context==null?null:context.MainForm as Control;
+   bool toMain=main!=null && main.IsHandleCreated && main.Handle==message.Window;
+   if(message.Message==0x11 && toMain)endingSession=true;
+   // WM_ENDSESSION with FALSE: the session end was cancelled.
+   else if(message.Message==0x16 && toMain && message.WParam==IntPtr.Zero)endingSession=false;
+   // EndDialog during WM_INITDIALOG ends the dialog before it is shown.
+   else if(message.Message==0x110 && (endingSession || skipExitQuestion) && IsActiveConnectionsQuestion(message.Window))EndDialog(message.Window,new IntPtr(6));
+  }
+  static bool IsActiveConnectionsQuestion(IntPtr window) {
+   var text=new System.Text.StringBuilder(256);
+   if(GetClassName(window,text,text.Capacity)==0 || text.ToString()!="#32770")return false;
+   text.Clear();GetWindowText(window,text,text.Capacity);
+   if(text.ToString()!="RDCMan")return false;
+   // 0xFFFF is the MessageBox text control.
+   text.Clear();GetDlgItemText(window,0xFFFF,text,text.Capacity);
+   return text.ToString()==ActiveConnectionsQuestion;
   }
   // RDCMan dialogs keep their OK button in RdcDialog._acceptButton. Look the
   // field up once per dialog type (UI thread only); null caches "not present".
@@ -332,14 +370,20 @@ namespace RdcManTheme {
    }
    if(!stopped && message.Msg==0xF){var c=Control.FromHandle(message.HWnd);if(c!=null && !(c is AxHost)){var form=c.FindForm();if(form!=null)Theme.Observe(form);}}
   }
+  public void SetSkipExitQuestion(bool value) {
+   skipExitQuestion=value;
+   if(skipExit!=null)skipExit.Checked=value;
+  }
   void DisableForRemoval(object sender,EventArgs e) {
-   SetMode(ThemeMode.Light);forget=true;
+   SetMode(ThemeMode.Light);SetSkipExitQuestion(false);forget=true;
    var text=UiText.For(System.Globalization.CultureInfo.CurrentUICulture);
    MessageBox.Show((context.MainForm as Control),text.RemoveMessage,text.RemoveTitle,MessageBoxButtons.OK,MessageBoxIcon.Information);
   }
   public XmlNode SaveSettings() {
    if(forget)return null;
-   var doc=new XmlDocument();var element=doc.CreateElement("theme");element.SetAttribute("mode",mode.ToString());return element;
+   var doc=new XmlDocument();var element=doc.CreateElement("theme");element.SetAttribute("mode",mode.ToString());
+   if(skipExitQuestion)element.SetAttribute("skipExitQuestion","true");
+   return element;
   }
   public void Shutdown() {
    if(stopped)return;stopped=true;
