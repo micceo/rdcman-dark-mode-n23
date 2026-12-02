@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5-n23 — 2026-12-02
+
+- Fixed: RDCMan's exit question "There are active connections. Are you sure?" no longer stops a Windows log off, restart or shut down. Windows sends `WM_QUERYENDSESSION`, WinForms handles it like `WM_CLOSE`, and RDCMan then asked the question with nobody there to answer it. The plugin's dialog hook now answers it with Yes during `WM_INITDIALOG`, before the box is shown. `WM_ENDSESSION` with FALSE (session end cancelled) makes RDCMan ask again.
+- Added: "Don't ask about active connections on exit" in the Appearance menu answers the same question on every exit. Off by default, saved as `skipExitQuestion` with the theme mode, and turned off by "Disable for uninstall". Other message boxes are left alone.
+- Tests: cover both cases, other questions, a cancelled session end and the saved setting.
+
 ## 0.2.4-n23 — 2026-11-29
 
 - Changed: every node of the selected server has a bold label, together with the selected image. The label width is measured again so the bold text is not clipped. Fonts set by others are left alone, and the plain labels are restored on shutdown.

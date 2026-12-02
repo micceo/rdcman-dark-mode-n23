@@ -1,5 +1,14 @@
 # Test bench
 
+## 0.2.5-n23
+
+Status: 2026-12-02.
+
+- RDCMan 3.23 asks "There are active connections. Are you sure?" in `MainForm.AnyActive`, called first in `DoExit` from `MainForm.OnClosing`, whenever the Connected group has nodes. No RDCMan setting controls it. `AnyActive` runs before RDCMan calls the plugin's `Shutdown`, so the dialog hook is still installed.
+- WinForms `Form.WmClose` handles `WM_QUERYENDSESSION` like `WM_CLOSE` (close reason `WindowsShutDown`), so the question also appeared on a Windows log off, restart or shut down.
+- Automated checks added: the question is shown on a normal exit by default; during a `WM_QUERYENDSESSION` sent to the main form it is answered Yes and never becomes visible, and the session end is not cancelled; other message boxes are still shown; after `WM_ENDSESSION` FALSE the question is shown again; the menu option answers it on a normal exit, is saved and read back at `PreLoad`, and turning it off shows the question again. The session end check fails when the hook does not call `EndDialog`.
+- Confirmed by the user in a real RDCMan 3.23 session: with the menu option checked, RDCMan closes without the question, and the option is kept after a restart of RDCMan. A real Windows log off has not been tried yet.
+
 ## 0.2.4-n23
 
 Status: 2026-11-29.

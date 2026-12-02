@@ -10,6 +10,11 @@ A separate dark mode plugin for Microsoft Sysinternals **Remote Desktop Connecti
 
 **Light · Dark · Use Windows setting**: switch in the **Appearance** menu. "Use Windows setting" follows the Windows app color mode.
 
+## Changes in 0.2.5-n23
+
+- RDCMan no longer stops a Windows log off, restart or shut down with "There are active connections. Are you sure?" The plugin answers Yes before the question is shown.
+- New option in the **Appearance** menu: "Don't ask about active connections on exit" skips the question when you close RDCMan yourself too. It is off by default and saved with the theme setting.
+
 ## Changes in 0.2.4-n23
 
 - Every node of the selected server also has a bold label, in Dark and Light. The label is measured again, so the bold text is not clipped.
@@ -37,10 +42,10 @@ A separate dark mode plugin for Microsoft Sysinternals **Remote Desktop Connecti
 
 Dark is selected on first start. The choice is stored in RDCMan's existing global plugin settings. To use it on other computers, copy the EXE and the plugin DLL together. No extra theme DLL or runtime installer is needed.
 
-The plugin DLL is unsigned. SHA-256 of the 0.2.4-n23 DLL in `dist/`:
+The plugin DLL is unsigned. SHA-256 of the 0.2.5-n23 DLL in `dist/`:
 
 ```text
-A66B0FDDA6924BAD1B528094E9038B23B5EC4C594A89EB513F44132CD88DC216
+6C8327D978480620A753AD2CC1D16029AE5AD564762CA5C64767EE84C770EDC2
 ```
 
 Builds are not byte-identical, so a DLL you build yourself has a different hash; the build script prints it.
@@ -55,6 +60,7 @@ Builds are not byte-identical, so a DLL you build yourself has a different hash;
 - Every node of the selected server shows RDCMan's selected image and a bold label, not only the selected node (in Light too).
 - Original colors, folder icons and drawing styles are restored when switching to Light.
 - RDP/AxHost controls and their child controls are excluded.
+- RDCMan's exit question about active connections is answered Yes during a Windows log off, restart or shut down, and on every exit when "Don't ask about active connections on exit" is checked. Other questions are left alone.
 
 Palette: background `#1E1E1E`, panels `#252526`, menus `#2D2D30`, text `#F1F1F1`, inactive text `#BEBEBE`.
 
@@ -70,7 +76,7 @@ The screenshots are from upstream and show the German menu texts.
 
 | Version | Testing |
 |---|---|
-| 3.23 / .NET 10 | 0.2.4-n23: built against 3.23, isolated tests including RDCMan's per-monitor DPI mode at 125 % scaling, and RDCMan's own smart group dialog opened off-screen in light and dark mode. Confirmed in a real RDCMan 3.23 session: OK in Options and the smart group dialog, folder icons, and the selected server images and bold labels in Dark and Light. |
+| 3.23 / .NET 10 | 0.2.5-n23: built against 3.23, isolated tests including RDCMan's per-monitor DPI mode at 125 % scaling, and RDCMan's own smart group dialog opened off-screen in light and dark mode. Confirmed in a real RDCMan 3.23 session: OK in Options and the smart group dialog, folder icons, and the selected server images and bold labels in Dark and Light, and the exit question skipped with the menu option, which is kept between starts. Skipping it during a Windows log off is covered by the test host only. |
 | 3.12 / .NET 8 | Upstream v0.2.1: isolated theme tests and RDCMan's own TabbedSettingsDialog class; opening and saving dialogs confirmed flicker-free by the upstream author. Not re-tested for the n23 versions. |
 | 3.21 / .NET 10 | Upstream v0.1.0 only. |
 
